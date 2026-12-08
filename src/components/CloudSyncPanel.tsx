@@ -5,7 +5,14 @@ import { useStore } from '../state/store';
 import { useCloudSync } from '../state/useCloudSync';
 import { parseDriveLink } from '../lib/drive';
 import { formatRelative } from '../lib/format';
-import { ARCHIVE_FILE_NAME, driveArchiveLink, ensureDriveArchive, type CloudProvider } from '../lib/cloud';
+import {
+  ARCHIVE_FILE_NAME,
+  driveArchiveLink,
+  ensureDriveArchive,
+  storesOf,
+  type CloudProvider,
+  type StoreConfig,
+} from '../lib/cloud';
 import { DRIVE_WRITE_SCOPE, requestDriveToken } from '../lib/googleAuth';
 import { useCopy } from '../lib/hooks';
 
@@ -99,6 +106,12 @@ export function CloudSyncPanel() {
   const [token, setToken] = useState(cloud.token);
   const [folderId, setFolderId] = useState(cloud.config.folderId ?? '');
   const [busy, setBusy] = useState<'' | 'auth' | 'create' | 'pull' | 'push'>('');
+  const initialMirror = cloud.config.mirror;
+  const [mirrorOn, setMirrorOn] = useState(Boolean(initialMirror?.location));
+  const [mirrorProvider, setMirrorProvider] = useState<CloudProvider>(initialMirror?.provider ?? 'generic');
+  const [mirrorLocation, setMirrorLocation] = useState(initialMirror?.location ?? '');
+  const [mirrorKey, setMirrorKey] = useState(initialMirror?.key ?? '');
+  const [mirrorFolder, setMirrorFolder] = useState(initialMirror?.folderId ?? '');
   const [snippet, setSnippet] = useState<'worker' | 'php'>('worker');
 
   const normalizeLocation = (value: string): string => {
@@ -112,6 +125,26 @@ export function CloudSyncPanel() {
     return /^https?:\/\//i.test(raw) ? raw : '';
   };
 
+  const normalize = (value: string, forProvider: CloudProvider): string => {
+    const raw = value.trim();
+    if (!raw) return '';
+    if (forProvider === 'drive') return parseDriveLink(raw)?.fileId ?? raw;
+    return /^https?:\/\//i.test(raw) ? raw : '';
+  };
+
+  /** The optional second store, validated before it is saved. */
+  const buildMirror = (): StoreConfig | undefined => {
+    if (!mirrorOn) return undefined;
+    const target = normalize(mirrorLocation, mirrorProvider);
+    if (!target) return undefined;
+    return {
+      provider: mirrorProvider,
+      location: target,
+      key: mirrorKey.trim() || undefined,
+      folderId: mirrorFolder.trim() || undefined,
+    };
+  };
+
   const persist = (nextLocation = location) => {
     const target = normalizeLocation(nextLocation);
     cloud.saveConfig({
@@ -120,12 +153,17 @@ export function CloudSyncPanel() {
       key: key.trim() || undefined,
       folderId: folderId.trim() || undefined,
       autoSync,
+      mirror: buildMirror(),
     });
     cloud.saveToken(token);
     return target;
   };
 
   const save = () => {
+    if (mirrorOn && !normalize(mirrorLocation, mirrorProvider)) {
+      toast.error('Alamat penyimpanan kedua belum valid.');
+      return;
+    }
     const target = persist();
     if (provider !== 'none' && !target) {
       toast.error(
@@ -213,7 +251,13 @@ export function CloudSyncPanel() {
       >
         <Icon name={cloud.connected ? 'database' : 'info'} size={15} />
         <div>
-          <strong>{PROVIDER_LABEL[cloud.config.provider]}</strong>
+          <strong>
+            {cloud.storeCount === 0
+              ? PROVIDER_LABEL.none
+              : cloud.storeCount > 1
+                ? `${cloud.storeLabel} (2 salinan)`
+                : PROVIDER_LABEL[cloud.config.provider]}
+          </strong>
           <p className="tiny">
             {cloud.connected
               ? cloud.message ||
@@ -362,6 +406,84 @@ export function CloudSyncPanel() {
         </>
       )}
 
+      <hr className="divider" style={{ marginBlock: 16 }} />
+
+      <h3 className="label" style={{ marginBottom: 6 }}>
+        Penyimpanan kedua (opsional)
+      </h3>
+      <p className="tiny" style={{ marginBottom: 10 }}>
+        Aktifkan agar arsip tersimpan di dua tempat sekaligus — misalnya Drive sebagai salinan utama dan database
+        sekolah sebagai cadangan. Saat membaca, aplikasi memakai tempat pertama yang menjawab.
+      </p>
+
+      <label className="check-row">
+        <input
+          type="checkbox"
+          checked={mirrorOn}
+          onChange={(e) => setMirrorOn(e.target.checked)}
+          aria-label="Aktifkan penyimpanan kedua"
+        />
+        <span>Simpan juga ke penyimpanan kedua</span>
+      </label>
+
+      {mirrorOn && (
+        <div className="form-grid" style={{ marginTop: 12 }}>
+          <label className="field">
+            <span className="label">Jenis penyimpanan kedua</span>
+            <select
+              className="select"
+              value={mirrorProvider}
+              onChange={(e) => setMirrorProvider(e.target.value as CloudProvider)}
+              aria-label="Jenis penyimpanan kedua"
+            >
+              <option value="generic">Database / API sendiri</option>
+              <option value="drive">Google Drive (berkas arsip JSON)</option>
+            </select>
+          </label>
+          <label className="field">
+            <span className="label">
+              {mirrorProvider === 'drive' ? 'ID berkas arsip Drive' : 'Alamat database (HTTPS)'}
+            </span>
+            <input
+              className="input"
+              value={mirrorLocation}
+              onChange={(e) => setMirrorLocation(e.target.value)}
+              placeholder={
+                mirrorProvider === 'drive'
+                  ? 'https://drive.google.com/file/d/… atau ID berkas'
+                  : 'https://arsip.sekolah.sch.id/api/v1/arsip'
+              }
+              aria-label="Lokasi penyimpanan kedua"
+              inputMode="url"
+            />
+          </label>
+          {mirrorProvider === 'generic' && (
+            <label className="field">
+              <span className="label">Kunci arsip kedua (opsional)</span>
+              <input
+                className="input"
+                value={mirrorKey}
+                onChange={(e) => setMirrorKey(e.target.value)}
+                placeholder="smpn-2-cilacap"
+                aria-label="Kunci arsip kedua"
+              />
+            </label>
+          )}
+          {mirrorProvider === 'drive' && (
+            <label className="field">
+              <span className="label">Folder Drive berkas kedua (opsional)</span>
+              <input
+                className="input"
+                value={mirrorFolder}
+                onChange={(e) => setMirrorFolder(e.target.value)}
+                placeholder="ID folder Drive"
+                aria-label="Folder Drive penyimpanan kedua"
+              />
+            </label>
+          )}
+        </div>
+      )}
+
       <label className="check-row" style={{ marginTop: 12 }}>
         <input type="checkbox" checked={autoSync} onChange={(e) => setAutoSync(e.target.checked)} />
         <span>Simpan otomatis ke penyimpanan bersama setiap ada perubahan</span>
@@ -387,6 +509,10 @@ export function CloudSyncPanel() {
               setLocation('');
               setToken('');
               setAutoSync(false);
+              setMirrorOn(false);
+              setMirrorLocation('');
+              setMirrorKey('');
+              setMirrorFolder('');
               toast.toast('Koneksi penyimpanan bersama dilepas. Data lokal tetap ada.');
             }}
           >
@@ -394,6 +520,19 @@ export function CloudSyncPanel() {
           </button>
         )}
       </div>
+
+      {storesOf(cloud.config).length > 1 && (
+        <ul className="store-list" aria-label="Penyimpanan aktif">
+          {storesOf(cloud.config).map((store) => (
+            <li key={store.location}>
+              <Icon name={store.provider === 'drive' ? 'drive' : 'database'} size={13} />
+              <span>
+                {store.provider === 'drive' ? 'Google Drive' : 'Database'} · <code>{store.location.slice(0, 48)}</code>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }

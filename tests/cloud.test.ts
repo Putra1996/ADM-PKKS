@@ -239,3 +239,93 @@ describe('ensureDriveArchive', () => {
     ).rejects.toMatchObject({ kind: 'write-denied' });
   });
 });
+
+describe('Dua penyimpanan sekaligus', () => {
+  const DRIVE = { provider: 'drive' as const, location: 'drive-file-1' };
+  const DB = { provider: 'generic' as const, location: 'https://arsip.sekolah.sch.id/api', key: 'smpn2' };
+
+  it('storesOf() mendaftar penyimpanan utama dan kedua tanpa duplikat', async () => {
+    const { storesOf, asConfig } = await import('../src/lib/cloud');
+    expect(storesOf(EMPTY_CLOUD)).toEqual([]);
+    expect(storesOf({ ...EMPTY_CLOUD, ...DRIVE, mirror: DB })).toHaveLength(2);
+    // Same location twice is not written twice.
+    expect(storesOf({ ...EMPTY_CLOUD, ...DB, mirror: { ...DB } })).toHaveLength(1);
+    expect(asConfig(DB).provider).toBe('generic');
+    // Konfigurasi dibaca ulang lengkap dengan mirror.
+    saveCloudConfig({ ...EMPTY_CLOUD, ...DRIVE, mirror: DB, autoSync: true });
+    expect(loadCloudConfig().mirror).toEqual({
+      provider: 'generic',
+      location: 'https://arsip.sekolah.sch.id/api',
+      key: 'smpn2',
+      folderId: undefined,
+    });
+  });
+
+  it('pushToAllStores menulis ke keduanya', async () => {
+    const { pushToAllStores } = await import('../src/lib/cloud');
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    const fetchImpl = vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push({ url, init });
+      return new Response('{}', { status: 200 });
+    });
+    const result = await pushToAllStores(
+      { ...EMPTY_CLOUD, ...DRIVE, mirror: DB },
+      SCHOOL_STATE,
+      'ya29.token',
+      { fetchImpl: fetchImpl as unknown as typeof fetch },
+    );
+    expect(result.ok).toHaveLength(2);
+    expect(result.failed).toHaveLength(0);
+    expect(calls.some((c) => c.init?.method === 'PATCH' && c.url.includes('upload/drive/v3/files/drive-file-1'))).toBe(
+      true,
+    );
+    expect(calls.some((c) => c.init?.method === 'PUT' && c.url.includes('arsip.sekolah.sch.id'))).toBe(true);
+  });
+
+  it('melaporkan kegagalan sebagian tetapi tetap menganggap tersimpan', async () => {
+    const { pushToAllStores } = await import('../src/lib/cloud');
+    const fetchImpl = vi.fn(async (url: string) =>
+      url.includes('drive/v3') ? new Response('{}', { status: 200 }) : new Response('down', { status: 500 }),
+    );
+    const result = await pushToAllStores(
+      { ...EMPTY_CLOUD, ...DRIVE, mirror: DB },
+      SCHOOL_STATE,
+      'ya29.token',
+      { fetchImpl: fetchImpl as unknown as typeof fetch },
+    );
+    expect(result.ok.map((s) => s.provider)).toEqual(['drive']);
+    expect(result.failed.map((f) => f.store.provider)).toEqual(['generic']);
+    expect(result.failed[0].error).toBeInstanceOf(CloudError);
+  });
+
+  it('gagal total bila semua penyimpanan menolak', async () => {
+    const { pushToAllStores } = await import('../src/lib/cloud');
+    await expect(
+      pushToAllStores({ ...EMPTY_CLOUD, ...DRIVE, mirror: DB }, SCHOOL_STATE, 'ya29.token', {
+        fetchImpl: (async () => new Response('no', { status: 403 })) as unknown as typeof fetch,
+      }),
+    ).rejects.toBeInstanceOf(CloudError);
+  });
+
+  it('fetchFromAnyStore memakai penyimpanan kedua bila yang pertama gagal', async () => {
+    const { fetchFromAnyStore } = await import('../src/lib/cloud');
+    const fetchImpl = vi.fn(async (url: string) => {
+      if (url.includes('drive/v3')) return new Response('no', { status: 403 });
+      return jsonResponse({ state: SCHOOL_STATE, savedAt: '2026-12-03T00:00:00.000Z' });
+    });
+    const snap = await fetchFromAnyStore(
+      { ...EMPTY_CLOUD, ...DRIVE, mirror: DB },
+      { fetchImpl: fetchImpl as unknown as typeof fetch },
+    );
+    expect(snap.from.provider).toBe('generic');
+    expect(snap.state.profile.schoolName).toBe('SMP Negeri 2 Cilacap');
+  });
+
+  it('fetchFromAnyStore melempar kesalahan pertama bila semuanya gagal', async () => {
+    const { fetchFromAnyStore } = await import('../src/lib/cloud');
+    const fetchImpl = vi.fn(async () => new Response('nope', { status: 403 }));
+    await expect(
+      fetchFromAnyStore({ ...EMPTY_CLOUD, ...DRIVE, mirror: DB }, { fetchImpl: fetchImpl as unknown as typeof fetch }),
+    ).rejects.toMatchObject({ kind: 'permission' });
+  });
+});

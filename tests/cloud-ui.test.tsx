@@ -205,3 +205,78 @@ describe('Sekali klik Google Drive', () => {
     expect(code.textContent).toContain('<?php');
   });
 });
+
+describe('Dua penyimpanan aktif sekaligus', () => {
+  it('menyimpan Drive + database dan menulis ke keduanya', async () => {
+    const user = userEvent.setup();
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        calls.push({ url, init });
+        if (init?.method === 'PATCH' || init?.method === 'PUT') return new Response('{}', { status: 200 });
+        return new Response('{}', { status: 404 });
+      }),
+    );
+
+    window.location.hash = '#/pengaturan?tab=data';
+    render(
+      <StoreProvider initial={{ ...defaultState(), onboarded: true }}>
+        <ToastProvider>
+          <App />
+        </ToastProvider>
+      </StoreProvider>,
+    );
+
+    const panel = (await screen.findByRole('heading', { name: /Arsip bersama \(database\)/i })).closest('section')!;
+
+    // Primary: Drive file.
+    await user.selectOptions(within(panel).getByLabelText(/Jenis penyimpanan bersama/i), 'drive');
+    await user.type(within(panel).getByLabelText(/Lokasi penyimpanan bersama/i), 'drive-file-1');
+    await user.type(within(panel).getByLabelText(/Token Google Drive/i), 'ya29.token');
+
+    // Secondary: school database.
+    await user.click(within(panel).getByLabelText(/Aktifkan penyimpanan kedua/i));
+    await user.type(within(panel).getByLabelText(/Lokasi penyimpanan kedua/i), 'https://arsip.sekolah.sch.id/api');
+    await user.type(within(panel).getByLabelText(/Kunci arsip kedua/i), 'smpn2');
+
+    await user.click(within(panel).getByRole('button', { name: /Simpan pengaturan/i }));
+
+    const saved = JSON.parse(localStorage.getItem('adm-pkks:sync.settings') ?? '{}');
+    expect(saved).toMatchObject({
+      provider: 'drive',
+      location: 'drive-file-1',
+      mirror: { provider: 'generic', location: 'https://arsip.sekolah.sch.id/api', key: 'smpn2' },
+    });
+
+    // The status line and the list both show the two stores.
+    await waitFor(() => expect(within(panel).getByRole('status').textContent).toMatch(/2 salinan/i));
+    expect(within(panel).getByLabelText(/Penyimpanan aktif/i).textContent).toMatch(/Google Drive/);
+    expect(within(panel).getByLabelText(/Penyimpanan aktif/i).textContent).toMatch(/Database/);
+
+    await user.click(within(panel).getByRole('button', { name: /Simpan ke penyimpanan/i }));
+    await waitFor(() => expect(calls.some((c) => c.init?.method === 'PUT')).toBe(true));
+    expect(calls.some((c) => c.init?.method === 'PATCH')).toBe(true);
+  });
+
+  it('menolak penyimpanan kedua yang alamatnya tidak valid', async () => {
+    const user = userEvent.setup();
+    window.location.hash = '#/pengaturan?tab=data';
+    render(
+      <StoreProvider initial={{ ...defaultState(), onboarded: true }}>
+        <ToastProvider>
+          <App />
+        </ToastProvider>
+      </StoreProvider>,
+    );
+    const panel = (await screen.findByRole('heading', { name: /Arsip bersama \(database\)/i })).closest('section')!;
+    await user.selectOptions(within(panel).getByLabelText(/Jenis penyimpanan bersama/i), 'drive');
+    await user.type(within(panel).getByLabelText(/Lokasi penyimpanan bersama/i), 'drive-file-1');
+    await user.click(within(panel).getByLabelText(/Aktifkan penyimpanan kedua/i));
+    await user.type(within(panel).getByLabelText(/Lokasi penyimpanan kedua/i), 'bukan-url');
+    await user.click(within(panel).getByRole('button', { name: /Simpan pengaturan/i }));
+
+    expect(localStorage.getItem('adm-pkks:sync.settings')).toBeNull();
+    expect(await screen.findByText(/Alamat penyimpanan kedua belum valid/i)).toBeInTheDocument();
+  });
+});

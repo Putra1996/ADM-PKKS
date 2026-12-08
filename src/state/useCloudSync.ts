@@ -6,11 +6,12 @@ import {
   CloudError,
   type CloudConfig,
   EMPTY_CLOUD,
-  fetchCloudArchive,
+  fetchFromAnyStore,
   loadCloudConfig,
   loadSyncToken,
-  pushCloudArchive,
+  pushToAllStores,
   saveCloudConfig,
+  storesOf,
   saveSyncToken,
   setSyncOrigin,
 } from '../lib/cloud';
@@ -18,6 +19,13 @@ import { readJson, STORAGE_KEYS } from '../lib/storage';
 import { isAppState, migrate } from './seed';
 
 export type SyncStatus = 'idle' | 'loading' | 'saving' | 'ready' | 'error';
+
+/** Stable wording for the status line. */
+export const LABEL: Record<'none' | 'drive' | 'generic', string> = {
+  none: 'perangkat ini',
+  drive: 'Google Drive',
+  generic: 'Database',
+};
 
 export interface CloudSyncApi {
   config: CloudConfig;
@@ -27,6 +35,10 @@ export interface CloudSyncApi {
   /** Timestamp of the archive currently on screen, when known. */
   savedAt: string;
   connected: boolean;
+  /** How many stores (primary + mirror) receive the archive. */
+  storeCount: number;
+  /** Human description of the stores, e.g. "Drive + Database". */
+  storeLabel: string;
   saveConfig: (next: CloudConfig) => void;
   saveToken: (value: string) => void;
   pull: (opts?: { silent?: boolean }) => Promise<AppState | null>;
@@ -73,6 +85,9 @@ function sameConfig(a: CloudConfig, b: CloudConfig): boolean {
     a.location === b.location &&
     (a.key ?? '') === (b.key ?? '') &&
     (a.folderId ?? '') === (b.folderId ?? '') &&
+    (a.mirror?.provider ?? 'none') === (b.mirror?.provider ?? 'none') &&
+    (a.mirror?.location ?? '') === (b.mirror?.location ?? '') &&
+    (a.mirror?.key ?? '') === (b.mirror?.key ?? '') &&
     Boolean(a.autoSync) === Boolean(b.autoSync)
   );
 }
@@ -131,7 +146,7 @@ async function pull(opts: { silent?: boolean } = {}): Promise<AppState | null> {
   inFlight = true;
   if (!opts.silent) update({ status: 'loading' });
   try {
-    const snapshot = await fetchCloudArchive(current);
+    const snapshot = await fetchFromAnyStore(current);
     cacheSnapshot(snapshot);
     const at = snapshot.savedAt || new Date().toISOString();
     setSyncOrigin({ kind: 'cloud', at });
@@ -156,10 +171,16 @@ async function push(next: AppState): Promise<boolean> {
   }
   update({ status: 'saving' });
   try {
-    const snapshot = await pushCloudArchive(current, next, loadSyncToken());
-    cacheSnapshot(snapshot);
-    setSyncOrigin({ kind: 'cloud', at: snapshot.savedAt });
-    update({ status: 'ready', message: '', savedAt: snapshot.savedAt });
+    const result = await pushToAllStores(current, next, loadSyncToken());
+    cacheSnapshot({ state: next, savedAt: result.savedAt });
+    setSyncOrigin({ kind: 'cloud', at: result.savedAt });
+    const partial =
+      result.failed.length > 0
+        ? `Tersimpan di ${result.ok.map((s) => LABEL[s.provider]).join(' + ')}, gagal di ${result.failed
+            .map((f) => LABEL[f.store.provider])
+            .join(' + ')}: ${result.failed[0].error.message}`
+        : '';
+    update({ status: partial ? 'error' : 'ready', message: partial, savedAt: result.savedAt });
     return true;
   } catch (err) {
     update({
@@ -210,7 +231,8 @@ function useCloudSyncImpl(): CloudSyncApi {
     saveSyncToken('');
     update({ config: EMPTY_CLOUD, token: '', status: 'idle', message: '', savedAt: '' });
   }, []);
-  const connected = snapshot.config.provider !== 'none' && Boolean(snapshot.config.location.trim());
+  const stores = storesOf(snapshot.config);
+  const connected = stores.length > 0;
   return useMemo(
     () => ({
       config: snapshot.config,
@@ -219,12 +241,14 @@ function useCloudSyncImpl(): CloudSyncApi {
       message: snapshot.message,
       savedAt: snapshot.savedAt,
       connected,
+      storeCount: stores.length,
+      storeLabel: stores.map((s) => LABEL[s.provider]).join(' + '),
       saveConfig,
       saveToken,
       pull,
       push,
       forget,
     }),
-    [snapshot, connected, saveConfig, saveToken, forget],
+    [snapshot, connected, stores, saveConfig, saveToken, forget],
   );
 }

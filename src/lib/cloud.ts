@@ -36,9 +36,41 @@ export interface CloudConfig {
   folderId?: string;
   /** Mirror every change to the store automatically. */
   autoSync?: boolean;
+  /** Optional second store written together with the primary one. */
+  mirror?: StoreConfig;
 }
 
 export const EMPTY_CLOUD: CloudConfig = { provider: 'none', location: '' };
+
+/** A second (or first) store so Drive and a database can run together. */
+export interface StoreConfig {
+  provider: CloudProvider;
+  location: string;
+  key?: string;
+  folderId?: string;
+}
+
+/**
+ * All stores that should receive the archive.
+ *
+ * Both can be active at once: the primary is the one shown in the UI, the
+ * mirror is written in the same save so the school always has two copies.
+ */
+export function storesOf(config: CloudConfig): StoreConfig[] {
+  const list: StoreConfig[] = [];
+  if (config.provider !== 'none' && config.location.trim()) {
+    list.push({ provider: config.provider, location: config.location, key: config.key, folderId: config.folderId });
+  }
+  const mirror = config.mirror;
+  if (mirror && mirror.provider !== 'none' && mirror.location.trim() && !list.some((s) => s.location === mirror.location)) {
+    list.push({ provider: mirror.provider, location: mirror.location, key: mirror.key, folderId: mirror.folderId });
+  }
+  return list;
+}
+
+export function asConfig(store: StoreConfig, base: CloudConfig = EMPTY_CLOUD): CloudConfig {
+  return { ...base, provider: store.provider, location: store.location, key: store.key, folderId: store.folderId };
+}
 
 const DRIVE_API = 'https://www.googleapis.com/drive/v3/files';
 const DRIVE_UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files';
@@ -53,6 +85,15 @@ export function loadCloudConfig(): CloudConfig {
     key: raw.key || undefined,
     folderId: raw.folderId || undefined,
     autoSync: Boolean(raw.autoSync),
+    mirror:
+      raw.mirror && typeof raw.mirror === 'object' && typeof raw.mirror.location === 'string'
+        ? {
+            provider: raw.mirror.provider === 'drive' || raw.mirror.provider === 'generic' ? raw.mirror.provider : 'none',
+            location: raw.mirror.location,
+            key: raw.mirror.key || undefined,
+            folderId: raw.mirror.folderId || undefined,
+          }
+        : undefined,
   };
 }
 
@@ -256,6 +297,68 @@ export async function pushCloudArchive(
     throw new CloudError(`Penyimpanan bersama menolak penyimpanan (${res.status}).`, 'network');
   }
   return { state, savedAt };
+}
+
+/**
+ * Read the archive from the first store that answers.
+ *
+ * With two stores configured (Drive + database) one may fail — permission
+ * changed, Worker down, offline — so the next one is tried before giving up.
+ * Returns which store answered so the UI can say where the data came from.
+ */
+export async function fetchFromAnyStore(
+  config: CloudConfig,
+  opts: FetchOptions = {},
+): Promise<Snapshot & { from: StoreConfig }> {
+  const stores = storesOf(config);
+  if (stores.length === 0) throw new CloudError('Penyimpanan bersama belum diatur.', 'no-config');
+  let firstError: unknown = null;
+  for (const store of stores) {
+    try {
+      const snap = await fetchCloudArchive(asConfig(store, config), opts);
+      return { ...snap, from: store };
+    } catch (err) {
+      if (!firstError) firstError = err;
+    }
+  }
+  throw firstError instanceof CloudError
+    ? firstError
+    : new CloudError('Tidak ada penyimpanan bersama yang dapat dibaca.', 'network');
+}
+
+export interface PushAllResult {
+  ok: StoreConfig[];
+  failed: Array<{ store: StoreConfig; error: CloudError }>;
+  savedAt: string;
+}
+
+/** Write the archive to every configured store (primary + mirror). */
+export async function pushToAllStores(
+  config: CloudConfig,
+  state: AppState,
+  token?: string,
+  opts: FetchOptions = {},
+): Promise<PushAllResult> {
+  const stores = storesOf(config);
+  if (stores.length === 0) throw new CloudError('Penyimpanan bersama belum diatur.', 'no-config');
+  const ok: StoreConfig[] = [];
+  const failed: PushAllResult['failed'] = [];
+  let savedAt = '';
+  for (const store of stores) {
+    try {
+      const snap = await pushCloudArchive(asConfig(store, config), state, token, opts);
+      ok.push(store);
+      savedAt = snap.savedAt;
+    } catch (err) {
+      failed.push({
+        store,
+        error:
+          err instanceof CloudError ? err : new CloudError('Gagal menyimpan ke salah satu penyimpanan.', 'network'),
+      });
+    }
+  }
+  if (ok.length === 0) throw failed[0].error;
+  return { ok, failed, savedAt };
 }
 
 /** Cache the last downloaded archive so the next visit works offline. */
