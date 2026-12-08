@@ -45,6 +45,18 @@ function parseHashQuery(): Record<string, string> {
   return out;
 }
 
+const PAGE_TITLES: Partial<Record<string, string>> = {
+  arsip: 'Arsip dokumen',
+  lihat: 'Mode baca',
+  drive: 'Google Drive',
+  qr: 'Kode QR',
+  pindai: 'Pindai QR',
+  pengaturan: 'Pengaturan',
+  bantuan: 'Bantuan',
+  tentang: 'Tentang',
+  'tidak-ditemukan': 'Halaman tidak ditemukan',
+};
+
 export function App() {
   const { state, actions } = useStore();
   const { route, navigate } = useRouter();
@@ -63,14 +75,14 @@ export function App() {
     setQuery(parseHashQuery());
   }, [route]);
 
-  // Append the school name to the page title exactly once.
+  // Keep the document title in sync with the active page (tabs, bookmarks, share sheets).
   useEffect(() => {
     const school = state.profile.schoolName?.trim();
-    if (!school) return;
-    const suffix = ` — ${school}`;
-    const base = document.title.endsWith(suffix) ? document.title.slice(0, -suffix.length) : document.title;
-    document.title = `${base}${suffix}`;
-  }, [route, state.profile.schoolName]);
+    const label = PAGE_TITLES[route.name];
+    document.title = label
+      ? `${label} · ADM PKKS${school ? ` — ${school}` : ''}`
+      : `Beranda · ADM PKKS — Arsip Digital Pengelolaan Kinerja Kepala Sekolah${school ? ` — ${school}` : ''}`;
+  }, [route.name, state.profile.schoolName]);
 
   const openDoc = useCallback(
     (id: string) => {

@@ -92,6 +92,20 @@ describe('Page audit', () => {
     }
   });
 
+  it('updates document.title per page without duplicating the school name', async () => {
+    const titles: string[] = [];
+    for (const hash of ['#/', '#/arsip', '#/qr', '#/xyz']) {
+      mount(hash);
+      await waitFor(() => expect(document.querySelector('main')).toBeTruthy());
+      const title = document.title;
+      titles.push(title);
+      expect(title.match(/SMP Negeri 2 Cilacap/g)?.length ?? 0).toBeLessThanOrEqual(1);
+      document.body.innerHTML = '';
+      window.history.replaceState(null, '', '/');
+    }
+    expect(new Set(titles).size).toBe(titles.length);
+  });
+
   it('keeps anchor hrefs valid (no javascript: or empty)', async () => {
     mount('#/bantuan');
     await screen.findByRole('heading', { name: /Cara memakai ADM PKKS/i });
