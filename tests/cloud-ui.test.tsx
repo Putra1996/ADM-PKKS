@@ -135,3 +135,73 @@ describe('Arsip bersama untuk pengawas', () => {
     saveSyncToken('');
   });
 });
+
+describe('Sekali klik Google Drive', () => {
+  it('menghubungkan akun, membuat berkas arsip, lalu menyimpan arsip', async () => {
+    const user = userEvent.setup();
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        calls.push({ url, init });
+        if (init?.method === 'POST') return new Response(JSON.stringify({ id: 'drive-arsip-1' }), { status: 200 });
+        if (init?.method === 'PATCH') return new Response('{}', { status: 200 });
+        if (url.includes('q=')) return new Response(JSON.stringify({ files: [] }), { status: 200 });
+        return new Response('{}', { status: 404 });
+      }),
+    );
+    // Google Identity Services stub returning a write token.
+    (window as unknown as { google: unknown }).google = {
+      accounts: {
+        oauth2: {
+          initTokenClient: (cfg: { callback: (r: unknown) => void }) => ({
+            requestAccessToken: () => cfg.callback({ access_token: 'ya29.write', expires_in: 3600 }),
+          }),
+          revoke: () => undefined,
+        },
+      },
+    };
+
+    const withClient = {
+      ...defaultState(),
+      drive: { ...defaultState().drive, clientId: 'client-123.apps.googleusercontent.com' },
+      onboarded: true,
+    };
+    window.location.hash = '#/pengaturan?tab=data';
+    render(
+      <StoreProvider initial={withClient}>
+        <ToastProvider>
+          <App />
+        </ToastProvider>
+      </StoreProvider>,
+    );
+
+    const panel = (await screen.findByRole('heading', { name: /Arsip bersama \(database\)/i })).closest('section')!;
+    await user.selectOptions(within(panel).getByLabelText(/Jenis penyimpanan bersama/i), 'drive');
+    await user.click(within(panel).getByRole('button', { name: /Hubungkan & buat berkas arsip/i }));
+
+    await waitFor(() => expect(calls.some((c) => c.init?.method === 'PATCH')).toBe(true), { timeout: 4000 });
+    const saved = JSON.parse(localStorage.getItem('adm-pkks:sync.settings') ?? '{}');
+    expect(saved).toMatchObject({ provider: 'drive', location: 'drive-arsip-1' });
+    expect(calls.some((c) => c.url.includes('upload/drive/v3/files/drive-arsip-1'))).toBe(true);
+    delete (window as unknown as { google?: unknown }).google;
+  });
+
+  it('menampilkan contoh kode server untuk opsi database', async () => {
+    const user = userEvent.setup();
+    window.location.hash = '#/pengaturan?tab=data';
+    render(
+      <StoreProvider initial={{ ...defaultState(), onboarded: true }}>
+        <ToastProvider>
+          <App />
+        </ToastProvider>
+      </StoreProvider>,
+    );
+    const panel = (await screen.findByRole('heading', { name: /Arsip bersama \(database\)/i })).closest('section')!;
+    await user.selectOptions(within(panel).getByLabelText(/Jenis penyimpanan bersama/i), 'generic');
+    const code = within(panel).getByLabelText(/Contoh kode penyimpanan/i);
+    expect(code.textContent).toContain('Cloudflare Worker');
+    await user.click(within(panel).getByRole('tab', { name: /PHP hosting sekolah/i }));
+    expect(code.textContent).toContain('<?php');
+  });
+});

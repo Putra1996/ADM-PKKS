@@ -72,6 +72,7 @@ function sameConfig(a: CloudConfig, b: CloudConfig): boolean {
     a.provider === b.provider &&
     a.location === b.location &&
     (a.key ?? '') === (b.key ?? '') &&
+    (a.folderId ?? '') === (b.folderId ?? '') &&
     Boolean(a.autoSync) === Boolean(b.autoSync)
   );
 }

@@ -3185,3 +3185,28 @@ kbd {
   gap: 8px;
   font-size: 0.9rem;
 }
+
+/* ------------------------------------------------ snippet box (server code) */
+.snippet-box {
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  padding: 10px 12px;
+  background: var(--surface-2);
+}
+
+.snippet-box .segmented {
+  flex-wrap: wrap;
+}
+
+.snippet-code {
+  margin: 0;
+  max-height: 220px;
+  overflow: auto;
+  padding: 10px;
+  border-radius: var(--r-sm);
+  background: var(--code-bg, rgba(11, 61, 56, 0.06));
+  font-size: 0.74rem;
+  line-height: 1.5;
+  white-space: pre;
+  tab-size: 2;
+}

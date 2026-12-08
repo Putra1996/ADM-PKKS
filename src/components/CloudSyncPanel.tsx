@@ -5,13 +5,79 @@ import { useStore } from '../state/store';
 import { useCloudSync } from '../state/useCloudSync';
 import { parseDriveLink } from '../lib/drive';
 import { formatRelative } from '../lib/format';
-import type { CloudProvider } from '../lib/cloud';
+import { ARCHIVE_FILE_NAME, driveArchiveLink, ensureDriveArchive, type CloudProvider } from '../lib/cloud';
+import { DRIVE_WRITE_SCOPE, requestDriveToken } from '../lib/googleAuth';
+import { useCopy } from '../lib/hooks';
 
 const PROVIDER_LABEL: Record<CloudProvider, string> = {
   none: 'Hanya perangkat ini',
   drive: 'Google Drive (berkas arsip)',
   generic: 'Database / API sendiri',
 };
+
+const WORKER_SNIPPET = `// Cloudflare Worker — simpan arsip sekolah di KV.
+// KV binding: ARSIP (Workers KV namespace)
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url);
+    const key = url.searchParams.get('kelas') || 'default';
+    const cors = {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, PUT, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, X-Archive-Key',
+    };
+    if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
+    if (req.method === 'GET') {
+      const body = await env.ARSIP.get(key);
+      return new Response(body || '', {
+        status: body ? 200 : 404,
+        headers: { ...cors, 'Content-Type': 'application/json' },
+      });
+    }
+    if (req.method === 'PUT') {
+      if (env.SECRET && req.headers.get('X-Archive-Key') !== env.SECRET) {
+        return new Response('forbidden', { status: 403, headers: cors });
+      }
+      const body = await req.text();
+      if (body.length > 4_000_000) return new Response('too large', { status: 413, headers: cors });
+      await env.ARSIP.put(key, body);
+      return new Response('{"ok":true}', { status: 200, headers: { ...cors, 'Content-Type': 'application/json' } });
+    }
+    return new Response('method not allowed', { status: 405, headers: cors });
+  },
+};`;
+
+const PHP_SNIPPET = `<?php
+// Simpan sebagai arsip.php di hosting sekolah (PHP 8+, folder writable).
+header('Access-Control-Allow-Origin: *');
+header('Access-Control-Allow-Methods: GET, PUT, OPTIONS');
+header('Access-Control-Allow-Headers: Content-Type, X-Archive-Key');
+header('Content-Type: application/json');
+if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') { exit; }
+
+$key  = preg_replace('/[^a-z0-9-]/i', '', $_GET['kelas'] ?? 'default');
+$file = __DIR__ . "/data/arsip-$key.json";
+$secret = 'GANTI-DENGAN-KUNCI-RAHASIA';
+
+if ($_SERVER['REQUEST_METHOD'] === 'GET') {
+  if (!is_file($file)) { http_response_code(404); echo '{}'; exit; }
+  readfile($file);
+  exit;
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'PUT') {
+  if (($_SERVER['HTTP_X_ARCHIVE_KEY'] ?? '') !== $secret) {
+    http_response_code(403); echo '{"error":"forbidden"}'; exit;
+  }
+  @mkdir(__DIR__ . '/data', 0775, true);
+  $body = file_get_contents('php://input');
+  if (strlen($body) > 4000000) { http_response_code(413); exit; }
+  file_put_contents($file, $body, LOCK_EX);
+  echo '{"ok":true}';
+  exit;
+}
+
+http_response_code(405);`;
 
 /**
  * Shared archive settings.
@@ -24,13 +90,16 @@ export function CloudSyncPanel() {
   const { state, actions } = useStore();
   const cloud = useCloudSync();
   const toast = useToast();
+  const { copy } = useCopy();
 
   const [provider, setProvider] = useState<CloudProvider>(cloud.config.provider);
   const [location, setLocation] = useState(cloud.config.location);
   const [key, setKey] = useState(cloud.config.key ?? '');
   const [autoSync, setAutoSync] = useState(Boolean(cloud.config.autoSync));
   const [token, setToken] = useState(cloud.token);
-  const [busy, setBusy] = useState<'' | 'pull' | 'push'>('');
+  const [folderId, setFolderId] = useState(cloud.config.folderId ?? '');
+  const [busy, setBusy] = useState<'' | 'auth' | 'create' | 'pull' | 'push'>('');
+  const [snippet, setSnippet] = useState<'worker' | 'php'>('worker');
 
   const normalizeLocation = (value: string): string => {
     const raw = value.trim();
@@ -43,8 +112,21 @@ export function CloudSyncPanel() {
     return /^https?:\/\//i.test(raw) ? raw : '';
   };
 
+  const persist = (nextLocation = location) => {
+    const target = normalizeLocation(nextLocation);
+    cloud.saveConfig({
+      provider,
+      location: target,
+      key: key.trim() || undefined,
+      folderId: folderId.trim() || undefined,
+      autoSync,
+    });
+    cloud.saveToken(token);
+    return target;
+  };
+
   const save = () => {
-    const target = normalizeLocation(location);
+    const target = persist();
     if (provider !== 'none' && !target) {
       toast.error(
         provider === 'drive'
@@ -53,10 +135,40 @@ export function CloudSyncPanel() {
       );
       return;
     }
-    cloud.saveConfig({ provider, location: target, key: key.trim() || undefined, autoSync });
-    cloud.saveToken(token);
     setLocation(target);
     toast.success('Penyimpanan bersama disimpan.');
+  };
+
+  /** One-click Google Drive setup: authorise, create the file, save the config. */
+  const connectDrive = async () => {
+    const clientId = state.drive.clientId?.trim();
+    if (!clientId) {
+      toast.error('Isi OAuth Client ID di menu Drive dulu (sekali saja).');
+      return;
+    }
+    setBusy('auth');
+    try {
+      const result = await requestDriveToken(clientId, DRIVE_WRITE_SCOPE);
+      setToken(result.accessToken);
+      cloud.saveToken(result.accessToken);
+      setBusy('create');
+      const id = await ensureDriveArchive(result.accessToken, folderId.trim() || undefined);
+      setLocation(id);
+      setProvider('drive');
+      cloud.saveConfig({
+        provider: 'drive',
+        location: id,
+        key: key.trim() || undefined,
+        folderId: folderId.trim() || undefined,
+        autoSync,
+      });
+      await cloud.push(state);
+      toast.success(`Akun terhubung. Berkas ${ARCHIVE_FILE_NAME} dibuat dan arsip langsung disimpan.`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Gagal menghubungkan Google Drive.');
+    } finally {
+      setBusy('');
+    }
   };
 
   const pullNow = async () => {
@@ -75,7 +187,14 @@ export function CloudSyncPanel() {
     setBusy('push');
     const ok = await cloud.push(state);
     setBusy('');
-    toast[ok ? 'success' : 'error'](ok ? 'Arsip sekolah disimpan ke penyimpanan bersama.' : cloud.message || 'Gagal menyimpan.');
+    toast[ok ? 'success' : 'error'](
+      ok ? 'Arsip sekolah disimpan ke penyimpanan bersama.' : cloud.message || 'Gagal menyimpan.',
+    );
+  };
+
+  const copySnippet = async () => {
+    const ok = await copy(snippet === 'worker' ? WORKER_SNIPPET : PHP_SNIPPET);
+    toast[ok ? 'success' : 'error'](ok ? 'Kode disalin.' : 'Gagal menyalin kode.');
   };
 
   return (
@@ -123,55 +242,124 @@ export function CloudSyncPanel() {
 
         {provider !== 'none' && (
           <label className="field">
-            <span className="label">{provider === 'drive' ? 'Tautan / ID berkas arsip' : 'Alamat database (HTTPS)'}</span>
+            <span className="label">{provider === 'drive' ? 'ID berkas arsip (terisi otomatis)' : 'Alamat database (HTTPS)'}</span>
             <input
               className="input"
               value={location}
               onChange={(e) => setLocation(e.target.value)}
               placeholder={
                 provider === 'drive'
-                  ? 'https://drive.google.com/file/d/… atau ID berkas'
+                  ? 'Tekan “Hubungkan & buat berkas arsip” di bawah'
                   : 'https://arsip.sekolah.sch.id/api/v1/arsip'
               }
               aria-label="Lokasi penyimpanan bersama"
               inputMode="url"
             />
+            {provider === 'drive' && location && (
+              <span className="hint">
+                <a href={driveArchiveLink(location)} target="_blank" rel="noreferrer noopener">
+                  Buka berkas di Drive <Icon name="external" size={11} />
+                </a>
+              </span>
+            )}
           </label>
         )}
       </div>
 
-      {provider === 'generic' && (
-        <label className="field" style={{ marginTop: 12 }}>
-          <span className="label">Kunci arsip (opsional)</span>
-          <input
-            className="input"
-            value={key}
-            onChange={(e) => setKey(e.target.value)}
-            placeholder="smpn-2-cilacap"
-            aria-label="Kunci arsip"
-          />
-          <span className="hint">
-            Dikirim sebagai <code>?kelas=</code> dan header <code>X-Archive-Key</code> supaya satu server bisa dipakai
-            beberapa sekolah.
-          </span>
-        </label>
+      {provider === 'drive' && (
+        <>
+          <div className="row" style={{ marginTop: 12 }}>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={connectDrive}
+              disabled={busy !== ''}
+            >
+              <Icon name="drive" size={14} />
+              {busy === 'auth' ? 'Membuka izin Google…' : busy === 'create' ? 'Menyiapkan berkas…' : 'Hubungkan & buat berkas arsip'}
+            </button>
+          </div>
+          <p className="tiny" style={{ marginTop: 6 }}>
+            Sekali klik: masuk dengan akun Google sekolah, berkas <code>{ARCHIVE_FILE_NAME}</code> dibuat, lalu arsip
+            langsung disimpan. Butuh <em>OAuth Client ID</em> yang sudah diisi di menu Drive.
+          </p>
+
+          <div className="form-grid" style={{ marginTop: 12 }}>
+            <label className="field">
+              <span className="label">Folder Drive tujuan (opsional)</span>
+              <input
+                className="input"
+                value={folderId}
+                onChange={(e) => setFolderId(e.target.value)}
+                placeholder="https://drive.google.com/drive/folders/… atau ID folder"
+                aria-label="Folder Drive tujuan"
+              />
+              <span className="hint">Kosongkan agar berkas dibuat di folder utama Drive.</span>
+            </label>
+            <label className="field">
+              <span className="label">Token Google (terisi otomatis)</span>
+              <input
+                className="input"
+                value={token}
+                onChange={(e) => setToken(e.target.value)}
+                placeholder="Tempel access token Google Drive"
+                aria-label="Token Google Drive"
+              />
+            </label>
+          </div>
+        </>
       )}
 
-      {provider === 'drive' && (
-        <label className="field" style={{ marginTop: 12 }}>
-          <span className="label">Token Google (untuk menyimpan, opsional)</span>
-          <input
-            className="input"
-            value={token}
-            onChange={(e) => setToken(e.target.value)}
-            placeholder="Tempel access token Google Drive"
-            aria-label="Token Google Drive"
-          />
-          <span className="hint">
-            Membaca cukup dengan berkas yang dibagikan “Siapa saja dengan link”. Untuk menulis dari sini, hubungkan akun
-            Google di menu Drive lalu tempel tokennya. Jangan bagikan token ini.
-          </span>
-        </label>
+      {provider === 'generic' && (
+        <>
+          <label className="field" style={{ marginTop: 12 }}>
+            <span className="label">Kunci arsip (opsional)</span>
+            <input
+              className="input"
+              value={key}
+              onChange={(e) => setKey(e.target.value)}
+              placeholder="smpn-2-cilacap"
+              aria-label="Kunci arsip"
+            />
+            <span className="hint">
+              Dikirim sebagai <code>?kelas=</code> dan header <code>X-Archive-Key</code> supaya satu server bisa dipakai
+              beberapa sekolah.
+            </span>
+          </label>
+
+          <div className="snippet-box" style={{ marginTop: 12 }}>
+            <div className="spread" style={{ marginBottom: 6 }}>
+              <div className="segmented" role="tablist" aria-label="Contoh kode server">
+                {(
+                  [
+                    ['worker', 'Cloudflare Worker'],
+                    ['php', 'PHP hosting sekolah'],
+                  ] as const
+                ).map(([value, text]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    role="tab"
+                    aria-selected={snippet === value}
+                    className={snippet === value ? 'is-active' : ''}
+                    onClick={() => setSnippet(value)}
+                  >
+                    {text}
+                  </button>
+                ))}
+              </div>
+              <button type="button" className="btn btn-sm btn-ghost" onClick={copySnippet}>
+                <Icon name="copy" size={13} /> Salin kode
+              </button>
+            </div>
+            <pre className="snippet-code" aria-label="Contoh kode penyimpanan">
+              <code>{snippet === 'worker' ? WORKER_SNIPPET : PHP_SNIPPET}</code>
+            </pre>
+            <p className="tiny">
+              Unggah ke hosting/Worker Anda, lalu tempel alamatnya di kolom di atas. Data tetap milik sekolah.
+            </p>
+          </div>
+        </>
       )}
 
       <label className="check-row" style={{ marginTop: 12 }}>
@@ -183,12 +371,7 @@ export function CloudSyncPanel() {
         <button type="button" className="btn btn-primary btn-sm" onClick={save}>
           <Icon name="check" size={14} /> Simpan pengaturan
         </button>
-        <button
-          type="button"
-          className="btn btn-sm"
-          onClick={pullNow}
-          disabled={!cloud.connected || busy !== ''}
-        >
+        <button type="button" className="btn btn-sm" onClick={pullNow} disabled={!cloud.connected || busy !== ''}>
           <Icon name="download" size={14} /> {busy === 'pull' ? 'Memuat…' : 'Muat dari penyimpanan'}
         </button>
         <button type="button" className="btn btn-sm" onClick={pushNow} disabled={!cloud.connected || busy !== ''}>

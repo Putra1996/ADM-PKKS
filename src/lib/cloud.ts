@@ -32,6 +32,8 @@ export interface CloudConfig {
   /** Drive file id of the archive (same as location for `drive`). */
   /** Optional scope key so many schools can share one endpoint. */
   key?: string;
+  /** Drive only: folder that receives the archive file when it is created. */
+  folderId?: string;
   /** Mirror every change to the store automatically. */
   autoSync?: boolean;
 }
@@ -49,6 +51,7 @@ export function loadCloudConfig(): CloudConfig {
     provider,
     location: typeof raw.location === 'string' ? raw.location : '',
     key: raw.key || undefined,
+    folderId: raw.folderId || undefined,
     autoSync: Boolean(raw.autoSync),
   };
 }
@@ -69,6 +72,60 @@ export function loadSyncToken(): string {
 export function saveSyncToken(token: string): void {
   if (token.trim()) writeJson(STORAGE_KEYS.syncToken, token.trim());
   else removeKey(STORAGE_KEYS.syncToken);
+}
+
+export const ARCHIVE_FILE_NAME = 'adm-pkks-arsip.json';
+
+/**
+ * Create the archive file in Drive (or reuse one this app already made) and
+ * return its id. Uses the narrow `drive.file` scope, so the file is visible to
+ * whoever holds the same Google account and to the app itself.
+ */
+export async function ensureDriveArchive(
+  token: string,
+  folderId?: string,
+  opts: FetchOptions = {},
+): Promise<string> {
+  if (!token) throw new CloudError('Hubungkan akun Google dulu.', 'write-denied');
+  const doFetch = opts.fetchImpl ?? fetch;
+
+  // Reuse a previous archive file so repeated clicks do not litter the Drive.
+  const q = [
+    `name = '${ARCHIVE_FILE_NAME}'`,
+    'trashed = false',
+    folderId ? `'${folderId.replace(/'/g, "\\'")}' in parents` : '',
+  ]
+    .filter(Boolean)
+    .join(' and ');
+  const listUrl = `${DRIVE_API}?q=${encodeURIComponent(q)}&fields=${encodeURIComponent('files(id,name)')}&pageSize=1`;
+  const found = await doFetch(listUrl, { headers: { Authorization: `Bearer ${token}` }, signal: opts.signal });
+  if (found.ok) {
+    const data = (await found.json().catch(() => ({}))) as { files?: Array<{ id: string }> };
+    if (data.files?.[0]?.id) return data.files[0].id;
+  }
+
+  const res = await doFetch(`${DRIVE_API}?fields=id,webViewLink`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      name: ARCHIVE_FILE_NAME,
+      mimeType: 'application/json',
+      ...(folderId ? { parents: [folderId] } : {}),
+    }),
+    signal: opts.signal,
+  });
+  if (res.status === 401 || res.status === 403) {
+    throw new CloudError('Akun Google tidak berizin membuat berkas arsip.', 'write-denied');
+  }
+  if (!res.ok) throw new CloudError(`Gagal membuat berkas arsip di Drive (${res.status}).`, 'network');
+  const created = (await res.json().catch(() => ({}))) as { id?: string };
+  if (!created.id) throw new CloudError('Drive tidak mengembalikan ID berkas arsip.', 'network');
+  return created.id;
+}
+
+/** Public link to the archive file (text/plain preview) so it can be shared. */
+export function driveArchiveLink(fileId: string): string {
+  return `https://drive.google.com/file/d/${encodeURIComponent(fileId)}/view`;
 }
 
 export interface Snapshot {

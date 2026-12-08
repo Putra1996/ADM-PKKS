@@ -195,3 +195,47 @@ describe('Snapshots & boot state', () => {
     expect(getSyncOrigin()).toEqual({ kind: 'cloud', at: '2026-12-02T00:00:00.000Z' });
   });
 });
+
+describe('ensureDriveArchive', () => {
+  it('memakai berkas arsip yang sudah ada', async () => {
+    const { ensureDriveArchive } = await import('../src/lib/cloud');
+    const fetchImpl = vi.fn(async (_url: string, _init?: RequestInit) =>
+      jsonResponse({ files: [{ id: 'existing-file' }] }),
+    );
+    const id = await ensureDriveArchive('ya29.token', undefined, {
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+    expect(id).toBe('existing-file');
+    expect(String(fetchImpl.mock.calls[0][0])).toContain('adm-pkks-arsip.json');
+    expect((fetchImpl.mock.calls[0][1]?.headers as Record<string, string>).Authorization).toBe('Bearer ya29.token');
+  });
+
+  it('membuat berkas baru di folder tujuan bila belum ada', async () => {
+    const { ensureDriveArchive } = await import('../src/lib/cloud');
+    const calls: Array<[string, RequestInit | undefined]> = [];
+    const fetchImpl = vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push([url, init]);
+      if (init?.method === 'POST') return jsonResponse({ id: 'new-file' });
+      return jsonResponse({ files: [] });
+    });
+    const id = await ensureDriveArchive('ya29.token', 'FOLDERID1234', {
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+    expect(id).toBe('new-file');
+    const post = calls.find((c) => c[1]?.method === 'POST')!;
+    expect(post[0]).toContain('drive/v3/files');
+    expect(JSON.parse(String(post[1]?.body))).toMatchObject({
+      name: 'adm-pkks-arsip.json',
+      parents: ['FOLDERID1234'],
+    });
+  });
+
+  it('menolak tanpa token dan menerjemahkan 403', async () => {
+    const { ensureDriveArchive } = await import('../src/lib/cloud');
+    await expect(ensureDriveArchive('')).rejects.toMatchObject({ kind: 'write-denied' });
+    const denied = vi.fn(async () => new Response('no', { status: 403 }));
+    await expect(
+      ensureDriveArchive('ya29.token', undefined, { fetchImpl: denied as unknown as typeof fetch }),
+    ).rejects.toMatchObject({ kind: 'write-denied' });
+  });
+});
