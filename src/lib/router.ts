@@ -77,10 +77,17 @@ export function useRouter() {
   return useMemo(() => ({ route, navigate }), [route, navigate]);
 }
 
-/** Full URL for a route (used by QR codes and share buttons). */
+/**
+ * Full URL for a route (used by QR codes and share buttons).
+ *
+ * Routing is hash based, so the canonical path is always the app root
+ * (`/`, or the deploy sub-path in `import.meta.env.BASE_URL`). This keeps QR
+ * codes clean and stable no matter which page the user shares from.
+ */
 export function absoluteUrl(hash: string, base?: string): string {
   if (typeof window === 'undefined') return hash;
   const origin = base?.trim() ? base.trim().replace(/\/+$/, '') : window.location.origin;
-  const path = window.location.pathname.replace(/\/index\.html$/, '/');
-  return `${origin}${path === '/' ? '/' : path}${hash.startsWith('#') ? hash : `#${hash}`}`;
+  const appPath = import.meta.env.BASE_URL || '/';
+  const path = appPath.endsWith('/') ? appPath : `${appPath}/`;
+  return `${origin}${path}${hash.startsWith('#') ? hash : `#${hash}`}`;
 }

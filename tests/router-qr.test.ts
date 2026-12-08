@@ -50,6 +50,16 @@ describe('absoluteUrl', () => {
     expect(absoluteUrl('#/arsip')).toBe(`${window.location.origin}/#/arsip`);
   });
 
+  it('always uses the app root, even when sharing from a deep path', () => {
+    const original = window.location.pathname;
+    window.history.replaceState(null, '', '/arsip');
+    try {
+      expect(absoluteUrl('#/lihat/doc-1')).toBe(`${window.location.origin}/#/lihat/doc-1`);
+    } finally {
+      window.history.replaceState(null, '', original);
+    }
+  });
+
   it('respects an explicit base and trims slashes', () => {
     expect(absoluteUrl('#/qr', 'https://adm.sch.id/')).toBe('https://adm.sch.id/#/qr');
   });
