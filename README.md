@@ -120,6 +120,8 @@ Atau dari terminal: `npx vercel --prod`.
 
 **Host statis lain (GitHub Pages, Netlify):** unggah isi `dist/`. Routing memakai hash
 (`#/arsip`), sehingga deep link dan kode QR tetap bekerja tanpa aturan rewrite tambahan.
+Tautan gaya path (`/arsip`, `/lihat/<id>`) juga dikenali — dipakai oleh shortcut PWA —
+selama host mengarahkan semua path ke `index.html` (sudah diatur di `vercel.json`).
 
 Setelah domain tetap tersedia, isi **Alamat publik website** di
 *Pengaturan → Profil sekolah* agar kode QR yang dicetak mengarah ke domain yang benar.
