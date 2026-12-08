@@ -2,8 +2,9 @@ import { useMemo, useRef, useState } from 'react';
 import { Icon } from '../components/ui/Icon';
 import { ConfirmDialog, Modal } from '../components/ui/Modal';
 import { useToast } from '../components/ui/Toast';
+import { CloudSyncPanel } from '../components/CloudSyncPanel';
 import { useStore } from '../state/store';
-import { DEFAULT_PROFILE, defaultState, migrate, isAppState } from '../state/seed';
+import { DEFAULT_PROFILE, defaultState, migrate, isAppState, rememberIdentity } from '../state/seed';
 import { formatBytes } from '../lib/format';
 import { clearAll, usedBytes } from '../lib/storage';
 import { totalStoredBytes } from '../lib/blobStore';
@@ -202,6 +203,9 @@ export function Pengaturan({ navigate }: { navigate: (path: string) => void }) {
                   return;
                 }
                 actions.updateProfile(profile);
+                // The identity is also mirrored per device, and travels inside
+                // QR/share links so another phone never sees an empty setup.
+                rememberIdentity({ ...state, profile } as typeof state);
                 toast.success('Profil sekolah diperbarui.');
               }}
             >
@@ -557,7 +561,8 @@ export function Pengaturan({ navigate }: { navigate: (path: string) => void }) {
             Data &amp; cadangan
           </h2>
           <p className="tiny" style={{ marginBottom: 16 }}>
-            Data tersimpan di peramban perangkat ini. Unduh cadangan secara berkala agar aman.
+            Data tersimpan di peramban perangkat ini. Aktifkan “Arsip bersama” di bawah agar pengawas dan guru lain
+            melihat arsip sekolah yang sama saat membuka tautannya. Unduh cadangan berkala sebagai pengaman tambahan.
           </p>
 
           <div className="data-grid">
@@ -634,6 +639,9 @@ export function Pengaturan({ navigate }: { navigate: (path: string) => void }) {
         </section>
       )}
 
+      {tab === 'data' && <CloudSyncPanel />}
+
+
       {tab === 'privasi' && (
         <section className="panel">
           <h2 className="h3" style={{ marginBottom: 10 }}>
@@ -643,10 +651,11 @@ export function Pengaturan({ navigate }: { navigate: (path: string) => void }) {
             <li>
               <Icon name="lock" size={16} />
               <div>
-                <strong>Tidak ada server aplikasi</strong>
+                <strong>Tanpa server aplikasi</strong>
                 <p className="tiny">
-                  Website ini berjalan sepenuhnya di peramban Anda. Arsip, pengaturan, dan API key tidak dikirim ke
-                  server pihak ketiga.
+                  Website ini berjalan di peramban Anda. Data hanya dikirim keluar bila Anda sendiri mengaktifkan
+                  “Arsip bersama”: arsip lalu disimpan ke Drive atau database sekolah yang Anda tentukan, supaya
+                  pengawas dan guru lain melihat data yang sama.
                 </p>
               </div>
             </li>

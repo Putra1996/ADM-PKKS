@@ -105,4 +105,14 @@ export const STORAGE_KEYS = {
   state: 'state',
   sessionToken: 'drive.token',
   selectedVoiceHint: 'ui.hint',
+  /** School identity, mirrored here so a first visit is never a blank slate. */
+  identity: 'identity',
+  /** Archive snapshot cached from the shared database (offline-first). */
+  snapshot: 'snapshot',
+  /** Which archive was loaded/shown last, and whether it can be trusted. */
+  origin: 'sync.origin',
+  /** Remote sync settings (never contains a token). */
+  sync: 'sync.settings',
+  /** Secret needed to write to the shared database. */
+  syncToken: 'sync.token',
 } as const;

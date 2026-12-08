@@ -178,8 +178,9 @@ describe('QR page', () => {
     renderApp('#/qr');
     await screen.findByRole('heading', { name: /^Kode QR$/i });
     await waitFor(() => expect(screen.getByAltText(/Kode QR untuk/i)).toBeInTheDocument());
-    const link = screen.getByText(/#\/$/);
-    expect(link).toBeInTheDocument();
+    // The link now also carries the school identity so a scan lands configured.
+    const link = screen.getByText(/#\/\?sekolah=/);
+    expect(link.textContent).toContain('sekolah=SMP+Negeri+2+Cilacap');
   });
 
   it('switches QR target to a document', async () => {
@@ -269,9 +270,9 @@ describe('Settings', () => {
 });
 
 describe('Onboarding', () => {
-  it('walks a first-time user through the intro', async () => {
+  it('walks a first-time user through the intro when explicitly opened', async () => {
     const user = userEvent.setup();
-    window.location.hash = '#/';
+    window.location.hash = '#/?atur=1';
     render(
       <StoreProvider initial={{ ...defaultState(), onboarded: false }}>
         <ToastProvider>

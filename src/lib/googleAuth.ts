@@ -9,6 +9,13 @@
  */
 
 export const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.readonly';
+/**
+ * Least-privilege scope that can create and update the archive file the app
+ * itself made — no access to the rest of the school's Drive.
+ */
+export const DRIVE_WRITE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+/** Used when the archive lives in a file the user picked outside the app. */
+export const DRIVE_FULL_SCOPE = 'https://www.googleapis.com/auth/drive';
 const GIS_SRC = 'https://accounts.google.com/gsi/client';
 
 interface TokenResponse {
@@ -71,7 +78,7 @@ export interface TokenResult {
 }
 
 /** Opens the Google consent popup and resolves with a short-lived access token. */
-export async function requestDriveToken(clientId: string): Promise<TokenResult> {
+export async function requestDriveToken(clientId: string, scope: string = DRIVE_SCOPE): Promise<TokenResult> {
   if (!clientId.trim()) throw new Error('Client ID Google belum diisi di Pengaturan.');
   await loadGis();
   const oauth2 = window.google?.accounts?.oauth2;
@@ -81,7 +88,7 @@ export async function requestDriveToken(clientId: string): Promise<TokenResult> 
     let settled = false;
     const client = oauth2.initTokenClient({
       client_id: clientId.trim(),
-      scope: DRIVE_SCOPE,
+      scope,
       callback: (res) => {
         settled = true;
         if (res.error || !res.access_token) {
