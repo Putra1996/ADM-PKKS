@@ -18,7 +18,7 @@
     { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
-    { "name": "Buka arsip dokumen", "short_name": "Arsip", "url": "/arsip", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Pindai kode QR", "short_name": "Pindai", "url": "/pindai", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
+    { "name": "Buka arsip dokumen", "short_name": "Arsip", "url": "/#/arsip", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Pindai kode QR", "short_name": "Pindai", "url": "/#/pindai", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
   ]
 }

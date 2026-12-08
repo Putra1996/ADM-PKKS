@@ -202,3 +202,21 @@ describe('Keyboard navigation', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 });
+
+describe('Manifest', () => {
+  it('every shortcut points at a hash route the router understands', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { resolve } = await import('node:path');
+    const raw = readFileSync(resolve(process.cwd(), 'public/manifest.webmanifest'), 'utf8');
+    const manifest = JSON.parse(raw) as { start_url: string; shortcuts: { url: string }[] };
+    const { parseRoute } = await import('../src/lib/router');
+    for (const shortcut of manifest.shortcuts) {
+      const route = parseRoute(shortcut.url);
+      expect(route.name, `${shortcut.url} should resolve to a real page`).not.toBe('tidak-ditemukan');
+    }
+    expect(parseRoute(manifest.start_url).name).toBe('beranda');
+    // Both the bare `#/x` form and the `/#/x` manifest form must resolve.
+    expect(parseRoute('#/arsip').name).toBe('arsip');
+    expect(parseRoute('https://adm-pkks.vercel.app/#/pindai').name).toBe('pindai');
+  });
+});

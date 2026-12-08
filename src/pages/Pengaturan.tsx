@@ -153,12 +153,21 @@ export function Pengaturan({ navigate }: { navigate: (path: string) => void }) {
             <span className="label">Alamat publik website (untuk kode QR)</span>
             <input
               className="input"
+              type="url"
               value={state.settings.publicBaseUrl}
               onChange={(e) => actions.updateSettings({ publicBaseUrl: e.target.value })}
+              onBlur={(e) => {
+                const raw = e.target.value.trim();
+                if (!raw) return;
+                const normalized = /^https?:\/\//i.test(raw) ? raw : `https://${raw.replace(/^\/+/, '')}`;
+                if (normalized !== raw) actions.updateSettings({ publicBaseUrl: normalized });
+              }}
               placeholder="https://adm-pkks.vercel.app"
               inputMode="url"
             />
-            <span className="hint">Kosongkan untuk memakai alamat halaman saat ini.</span>
+            <span className="hint">
+              Kosongkan untuk memakai alamat website ini{typeof window !== 'undefined' ? ` (${window.location.origin})` : ''}.
+            </span>
           </label>
           <div className="row" style={{ marginTop: 16 }}>
             <button

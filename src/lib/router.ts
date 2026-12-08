@@ -21,7 +21,10 @@ export type Route =
 const VALID = new Set(['beranda', 'arsip', 'lihat', 'drive', 'qr', 'pindai', 'pengaturan', 'bantuan', 'tentang']);
 
 export function parseRoute(hash: string): Route {
-  const clean = (hash || '').replace(/^#\/?/, '').split('?')[0];
+  // Accept anything that carries a hash: `#/arsip`, `/#/arsip`, or a full URL.
+  const value = hash || '';
+  const fromHash = value.includes('#') ? value.slice(value.indexOf('#') + 1) : value;
+  const clean = fromHash.replace(/^\/?/, '').split('?')[0];
   const [head, ...rest] = clean.split('/').filter(Boolean);
   if (!head) return { name: 'beranda' };
   if (!VALID.has(head)) return { name: 'tidak-ditemukan', path: clean };
@@ -30,6 +33,15 @@ export function parseRoute(hash: string): Route {
     return docId ? { name: 'lihat', docId } : { name: 'arsip' };
   }
   return { name: head as Exclude<Route, { name: 'lihat' } | { name: 'tidak-ditemukan' }>['name'] };
+}
+
+/**
+ * Path-style link for the current route (`/arsip`, `/lihat/<id>`).
+ * Used by the web manifest so PWA shortcuts open the right page.
+ */
+export function routeToPath(route: Route): string {
+  const hash = routeToHash(route);
+  return `/${hash.replace(/^#\/?/, '')}`;
 }
 
 export function routeToHash(route: Route): string {
