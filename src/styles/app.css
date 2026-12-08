@@ -3075,3 +3075,113 @@ kbd {
 .chip-row .chip svg {
   flex: none;
 }
+
+/* ---------------------------------------------------------- welcome card
+   Non-blocking first-run nudge: the archive stays visible behind it, so a QR
+   visitor never has to fill a form before reading anything. */
+.welcome-card {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  z-index: 60;
+  width: min(620px, calc(100vw - 24px));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-lg);
+}
+
+.welcome-card-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.welcome-card-body strong {
+  display: block;
+  font-size: 0.95rem;
+}
+
+.welcome-card-body p {
+  margin: 2px 0 0;
+  color: var(--text-muted);
+}
+
+.welcome-card-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.welcome-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+@media (max-width: 520px) {
+  .welcome-card {
+    bottom: 10px;
+    padding: 12px;
+  }
+
+  .welcome-card-actions {
+    width: 100%;
+    justify-content: stretch;
+  }
+
+  .welcome-card-actions .btn {
+    flex: 1 1 auto;
+  }
+}
+
+/* ------------------------------------------------------------ sync status */
+.sync-status {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
+.sync-status.is-ok {
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--border));
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+}
+
+.sync-status.is-error {
+  border-color: color-mix(in srgb, var(--danger) 42%, var(--border));
+  background: var(--danger-soft);
+}
+
+.sync-status strong {
+  font-size: 0.9rem;
+}
+
+.sync-status p {
+  margin: 2px 0 0;
+  color: var(--text-muted);
+}
+
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9rem;
+}

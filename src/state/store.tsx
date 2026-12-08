@@ -17,6 +17,7 @@ import type {
   Teacher,
 } from '../lib/types';
 import { defaultState, loadState, saveState, sampleDocs, STATE_VERSION } from './seed';
+import { applyIdentity, mirrorIdentity, type Identity } from './identity';
 import { ownerOf } from '../lib/owner';
 
 type Action =
@@ -39,6 +40,7 @@ type Action =
   | { type: 'restore-teacher'; teacher: Teacher; docs: { id: string; teacherId: string }[] }
   | { type: 'clear-activity' }
   | { type: 'finish-onboarding' }
+  | { type: 'adopt-identity'; identity: Partial<Identity> }
   | { type: 'restore-samples' }
   | { type: 'replace-state'; state: AppState }
   | { type: 'reset' };
@@ -209,6 +211,8 @@ function reducer(state: AppState, action: Action): AppState {
       return { ...state, activity: logEntry(state, action.entry) };
     case 'clear-activity':
       return { ...state, activity: [] };
+    case 'adopt-identity':
+      return applyIdentity(state, action.identity);
     case 'finish-onboarding':
       return { ...state, onboarded: true };
     case 'restore-samples': {
@@ -254,6 +258,7 @@ export interface StoreValue {
     reset: () => void;
     restoreSamples: () => void;
     finishOnboarding: () => void;
+    adoptIdentity: (identity: Partial<Identity>) => void;
     replaceState: (state: AppState) => void;
     clearActivity: () => void;
   };
@@ -271,6 +276,7 @@ export function StoreProvider({ children, initial }: { children: ReactNode; init
     if (saveTimer.current) window.clearTimeout(saveTimer.current);
     saveTimer.current = window.setTimeout(() => {
       saveState(state);
+      mirrorIdentity(state);
     }, 350);
     return () => {
       if (saveTimer.current) window.clearTimeout(saveTimer.current);
@@ -328,6 +334,7 @@ export function StoreProvider({ children, initial }: { children: ReactNode; init
       reset: () => dispatch({ type: 'reset' }),
       restoreSamples: () => dispatch({ type: 'restore-samples' }),
       finishOnboarding: () => dispatch({ type: 'finish-onboarding' }),
+      adoptIdentity: (identity) => dispatch({ type: 'adopt-identity', identity }),
       replaceState: (next) => dispatch({ type: 'replace-state', state: next }),
       clearActivity: () => dispatch({ type: 'clear-activity' }),
     }),

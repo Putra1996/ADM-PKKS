@@ -9,6 +9,7 @@ import { drivePreviewUrl } from '../lib/drive';
 import { objectUrlFor } from '../lib/blobStore';
 import { qrDataUrl } from '../lib/qr';
 import { absoluteUrl } from '../lib/router';
+import { identityOf, withIdentity } from '../state/identity';
 import { useCopy, usePageMeta, useScrollLock } from '../lib/hooks';
 import { ownerOf, teacherNameMap } from '../lib/owner';
 
@@ -53,10 +54,14 @@ export function Lihat({ docId, navigate, onOpenDoc }: Props) {
   useScrollLock(fullscreen);
   usePageMeta(doc ? `${doc.title} — ADM PKKS` : 'Dokumen tidak ditemukan — ADM PKKS');
 
-  const shareUrl = useMemo(() => absoluteUrl(`#/lihat/${encodeURIComponent(docId)}`, state.settings.publicBaseUrl || undefined), [
-    docId,
-    state.settings.publicBaseUrl,
-  ]);
+  const shareUrl = useMemo(
+    () =>
+      absoluteUrl(
+        withIdentity(`#/lihat/${encodeURIComponent(docId)}`, identityOf(state.profile)),
+        state.settings.publicBaseUrl || undefined,
+      ),
+    [docId, state.settings.publicBaseUrl, state.profile],
+  );
 
   // Register the view once per document open.
   useEffect(() => {

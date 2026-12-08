@@ -4,6 +4,7 @@ import { useToast } from '../components/ui/Toast';
 import { useStore } from '../state/store';
 import { downloadQr, qrDataUrl, qrSvg } from '../lib/qr';
 import { absoluteUrl } from '../lib/router';
+import { identityOf, withIdentity } from '../state/identity';
 import { useCopy, usePageMeta } from '../lib/hooks';
 import type { Route } from '../lib/router';
 
@@ -31,7 +32,15 @@ export function QrPage({ navigate }: { navigate: (path: string) => void }) {
   const [copiedLink, setCopiedLink] = useState(false);
 
   const base = state.settings.publicBaseUrl?.trim() || undefined;
-  const hash = mode === 'dokumen' ? `#/lihat/${encodeURIComponent(customDoc)}` : mode === 'kustom' ? '' : target;
+  const identity = identityOf(state.profile);
+  // The identity travels inside the link so a scan on another phone opens the
+  // archive with the school already configured (no "atur nama sekolah").
+  const hash =
+    mode === 'dokumen'
+      ? withIdentity(`#/lihat/${encodeURIComponent(customDoc)}`, identity)
+      : mode === 'kustom'
+        ? ''
+        : withIdentity(target, identity);
   const finalUrl = mode === 'kustom' ? customUrl.trim() : absoluteUrl(hash, base);
   const docTitle = state.docs.find((d) => d.id === customDoc)?.title ?? '';
 

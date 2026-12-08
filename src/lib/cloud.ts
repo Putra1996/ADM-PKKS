@@ -1,0 +1,227 @@
+/**
+ * Optional shared archive ("database") for a school.
+ *
+ * The site is a static bundle: by itself every browser owns a private copy of
+ * the archive, so a supervisor opening the URL on their own phone would only
+ * see sample data. This module talks to a small, pluggable HTTP store so the
+ * archive of a school can be loaded by anyone who opens that school's link.
+ *
+ * Two profiles are supported:
+ *  - `drive`   — the archive JSON lives in a Google Drive file. Reads use the
+ *                public `alt=media` endpoint (folder/file shared "anyone with
+ *                the link"); writes use the upload endpoint with the OAuth
+ *                token the school admin obtained in Drive settings.
+ *  - `generic` — any tiny REST endpoint that accepts `GET url` (return JSON) and
+ *                `PUT url` (store the body). Works with a Cloudflare Worker,
+ *                Supabase edge function, or a school-hosted PHP script.
+ *
+ * Nothing here is required for the app to run: when no store is configured the
+ * archive stays local and the UI says so.
+ */
+
+import type { AppState } from './types';
+import { readJson, STORAGE_KEYS, writeJson, removeKey } from './storage';
+import { isAppState, migrate } from '../state/seed';
+
+export type CloudProvider = 'none' | 'drive' | 'generic';
+
+export interface CloudConfig {
+  provider: CloudProvider;
+  /** Drive: file id of the archive JSON. Generic: full HTTPS URL. */
+  location: string;
+  /** Drive file id of the archive (same as location for `drive`). */
+  /** Optional scope key so many schools can share one endpoint. */
+  key?: string;
+  /** Mirror every change to the store automatically. */
+  autoSync?: boolean;
+}
+
+export const EMPTY_CLOUD: CloudConfig = { provider: 'none', location: '' };
+
+const DRIVE_API = 'https://www.googleapis.com/drive/v3/files';
+const DRIVE_UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files';
+
+export function loadCloudConfig(): CloudConfig {
+  const raw = readJson<Partial<CloudConfig> | null>(STORAGE_KEYS.sync, null);
+  if (!raw || typeof raw !== 'object') return EMPTY_CLOUD;
+  const provider = raw.provider === 'drive' || raw.provider === 'generic' ? raw.provider : 'none';
+  return {
+    provider,
+    location: typeof raw.location === 'string' ? raw.location : '',
+    key: raw.key || undefined,
+    autoSync: Boolean(raw.autoSync),
+  };
+}
+
+export function saveCloudConfig(config: CloudConfig): void {
+  if (config.provider === 'none' || !config.location.trim()) {
+    removeKey(STORAGE_KEYS.sync);
+    return;
+  }
+  writeJson(STORAGE_KEYS.sync, config);
+}
+
+export function loadSyncToken(): string {
+  const raw = readJson<string | null>(STORAGE_KEYS.syncToken, null);
+  return typeof raw === 'string' ? raw : '';
+}
+
+export function saveSyncToken(token: string): void {
+  if (token.trim()) writeJson(STORAGE_KEYS.syncToken, token.trim());
+  else removeKey(STORAGE_KEYS.syncToken);
+}
+
+export interface Snapshot {
+  state: AppState;
+  savedAt: string;
+}
+
+/** Shape written to the store. Kept tiny and versioned. */
+interface CloudPayload {
+  app: 'ADM PKKS';
+  version: number;
+  savedAt: string;
+  state: AppState;
+}
+
+export class CloudError extends Error {
+  readonly kind: 'no-config' | 'network' | 'permission' | 'not-found' | 'invalid' | 'write-denied';
+
+  constructor(message: string, kind: CloudError['kind']) {
+    super(message);
+    this.name = 'CloudError';
+    this.kind = kind;
+  }
+}
+
+function readUrl(config: CloudConfig): string {
+  if (config.provider === 'drive') {
+    // Files shared "anyone with the link" can be read with a plain GET.
+    return `${DRIVE_API}/${encodeURIComponent(config.location.trim())}?alt=media`;
+  }
+  const url = config.location.trim();
+  if (!config.key) return url;
+  const u = new URL(url);
+  u.searchParams.set('kelas', config.key);
+  return u.toString();
+}
+
+function writeUrl(config: CloudConfig): string {
+  if (config.provider === 'drive') {
+    return `${DRIVE_UPLOAD}/${encodeURIComponent(config.location.trim())}?uploadType=media`;
+  }
+  return config.location.trim();
+}
+
+function headers(config: CloudConfig, accessToken?: string): Record<string, string> {
+  const h: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (accessToken) h.Authorization = `Bearer ${accessToken}`;
+  if (config.key && config.provider === 'generic') h['X-Archive-Key'] = config.key;
+  return h;
+}
+
+function parsePayload(raw: unknown): Snapshot {
+  if (!raw || typeof raw !== 'object') throw new CloudError('Isi penyimpanan bukan arsip yang valid.', 'invalid');
+  const obj = raw as Partial<CloudPayload> & Partial<AppState>;
+  // Accept both the wrapped payload and a bare AppState (older backups).
+  const state = (obj.state ?? obj) as unknown;
+  if (!isAppState(state)) throw new CloudError('Isi penyimpanan bukan arsip ADM PKKS yang valid.', 'invalid');
+  return { state: migrate(state), savedAt: typeof obj.savedAt === 'string' ? obj.savedAt : '' };
+}
+
+export interface FetchOptions {
+  signal?: AbortSignal;
+  fetchImpl?: typeof fetch;
+}
+
+/** Download the shared archive. Throws CloudError with a human message. */
+export async function fetchCloudArchive(config: CloudConfig, opts: FetchOptions = {}): Promise<Snapshot> {
+  if (config.provider === 'none' || !config.location.trim()) {
+    throw new CloudError('Penyimpanan bersama belum diatur.', 'no-config');
+  }
+  let res: Response;
+  try {
+    res = await (opts.fetchImpl ?? fetch)(readUrl(config), { signal: opts.signal, headers: headers(config) });
+  } catch (err) {
+    if (err && typeof err === 'object' && 'name' in err && (err as { name?: string }).name === 'AbortError') throw err;
+    throw new CloudError('Tidak dapat menghubungi penyimpanan bersama. Periksa koneksi internet.', 'network');
+  }
+  if (res.status === 401 || res.status === 403) {
+    throw new CloudError('Penyimpanan bersama menolak akses. Pastikan berkas dibagikan untuk publik.', 'permission');
+  }
+  if (res.status === 404) {
+    throw new CloudError('Berkas arsip tidak ditemukan di penyimpanan bersama.', 'not-found');
+  }
+  if (!res.ok) {
+    throw new CloudError(`Penyimpanan bersama mengembalikan kesalahan (${res.status}).`, 'network');
+  }
+  const text = await res.text();
+  if (!text.trim()) throw new CloudError('Penyimpanan bersama masih kosong — belum ada arsip tersimpan.', 'not-found');
+  try {
+    return parsePayload(JSON.parse(text));
+  } catch (err) {
+    if (err instanceof CloudError) throw err;
+    throw new CloudError('Isi penyimpanan tidak dapat dibaca sebagai JSON.', 'invalid');
+  }
+}
+
+/** Upload the archive. Needs an OAuth token for Drive. */
+export async function pushCloudArchive(
+  config: CloudConfig,
+  state: AppState,
+  token?: string,
+  opts: FetchOptions = {},
+): Promise<Snapshot> {
+  if (config.provider === 'none' || !config.location.trim()) {
+    throw new CloudError('Penyimpanan bersama belum diatur.', 'no-config');
+  }
+  if (config.provider === 'drive' && !token) {
+    throw new CloudError('Hubungkan akun Google dulu untuk menulis arsip ke Drive.', 'write-denied');
+  }
+  const savedAt = new Date().toISOString();
+  const payload: CloudPayload = { app: 'ADM PKKS', version: state.version, savedAt, state };
+  let res: Response;
+  try {
+    res = await (opts.fetchImpl ?? fetch)(writeUrl(config), {
+      method: config.provider === 'generic' ? 'PUT' : 'PATCH',
+      headers: headers(config, token),
+      body: JSON.stringify(payload),
+      signal: opts.signal,
+    });
+  } catch (err) {
+    if (err && typeof err === 'object' && 'name' in err && (err as { name?: string }).name === 'AbortError') throw err;
+    throw new CloudError('Tidak dapat mengunggah arsip. Periksa koneksi internet.', 'network');
+  }
+  if (res.status === 401 || res.status === 403) {
+    throw new CloudError('Tidak berhak menulis arsip. Hubungkan akun Google yang memiliki berkas ini.', 'write-denied');
+  }
+  if (!res.ok) {
+    throw new CloudError(`Penyimpanan bersama menolak penyimpanan (${res.status}).`, 'network');
+  }
+  return { state, savedAt };
+}
+
+/** Cache the last downloaded archive so the next visit works offline. */
+export function cacheSnapshot(snapshot: Snapshot): void {
+  writeJson(STORAGE_KEYS.snapshot, snapshot);
+}
+
+export function cachedSnapshot(): Snapshot | null {
+  const raw = readJson<Snapshot | null>(STORAGE_KEYS.snapshot, null);
+  if (!raw || typeof raw !== 'object' || !isAppState(raw.state)) return null;
+  return { state: migrate(raw.state), savedAt: typeof raw.savedAt === 'string' ? raw.savedAt : '' };
+}
+
+export interface SyncOrigin {
+  kind: 'local' | 'cloud' | 'cached' | 'shared';
+  at: string;
+  detail?: string;
+}
+
+export function setSyncOrigin(origin: SyncOrigin): void {
+  writeJson(STORAGE_KEYS.origin, origin);
+}
+
+export function getSyncOrigin(): SyncOrigin | null {
+  return readJson<SyncOrigin | null>(STORAGE_KEYS.origin, null);
+}

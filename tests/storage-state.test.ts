@@ -42,7 +42,8 @@ describe('app state', () => {
     const state = defaultState();
     expect(state.docs).toHaveLength(6);
     expect(state.teachers.length).toBeGreaterThanOrEqual(4);
-    expect(state.onboarded).toBe(false);
+    // First run is not a blocking form any more: the archive opens immediately.
+    expect(state.onboarded).toBe(true);
     expect(state.version).toBe(STATE_VERSION);
     expect(new Set(state.docs.map((d) => d.id)).size).toBe(state.docs.length);
   });
