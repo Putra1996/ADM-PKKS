@@ -105,4 +105,6 @@ export const STORAGE_KEYS = {
   state: 'state',
   sessionToken: 'drive.token',
   selectedVoiceHint: 'ui.hint',
+  /** School identity, mirrored here so a first visit is never a blank slate. */
+  identity: 'identity',
 } as const;

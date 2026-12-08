@@ -95,6 +95,8 @@ export function resolveScannedCode(raw: string): { type: 'internal'; hash: strin
     const url = new URL(text);
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return { type: 'invalid' };
     const hash = url.hash || '';
+    // A link back into this app (printed QR codes, share sheets) must stay
+    // internal *including* its query, so identity hints survive the scan.
     if (hash.startsWith('#/')) return { type: 'internal', hash };
     return { type: 'external', url: text };
   } catch {

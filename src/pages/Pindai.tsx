@@ -4,6 +4,7 @@ import { Icon } from '../components/ui/Icon';
 import { useToast } from '../components/ui/Toast';
 import { useStore } from '../state/store';
 import { describePayload, resolveScannedCode } from '../lib/qr';
+import { identityFromQuery } from '../state/identity';
 import { usePageMeta } from '../lib/hooks';
 
 type ScanState = 'idle' | 'starting' | 'scanning' | 'error' | 'found';
@@ -155,6 +156,12 @@ export function Pindai({ navigate }: { navigate: (path: string) => void }) {
   const openResolved = () => {
     if (!resolved) return;
     if (resolved.type === 'internal') {
+      // Keep the school identity that travelled with the code, then open it.
+      const qi = resolved.hash.indexOf('?');
+      if (qi !== -1) {
+        const identity = identityFromQuery(Object.fromEntries(new URLSearchParams(resolved.hash.slice(qi + 1))));
+        if (identity.schoolName) actions.adoptIdentity(identity);
+      }
       navigate(resolved.hash);
     } else if (resolved.type === 'external') {
       window.open(resolved.url, '_blank', 'noopener,noreferrer');
@@ -162,6 +169,14 @@ export function Pindai({ navigate }: { navigate: (path: string) => void }) {
       toast.error('Kode tidak berisi tautan yang dikenali.');
     }
   };
+
+  /** A code that belongs to this site and carries a school identity. */
+  const carriesIdentity = (() => {
+    if (resolved?.type !== 'internal') return false;
+    const qi = resolved.hash.indexOf('?');
+    if (qi === -1) return false;
+    return Boolean(identityFromQuery(Object.fromEntries(new URLSearchParams(resolved.hash.slice(qi + 1)))).schoolName);
+  })();
 
   const submitManual = () => {
     const value = manual.trim();
@@ -267,6 +282,12 @@ export function Pindai({ navigate }: { navigate: (path: string) => void }) {
                 </div>
               </div>
               <code className="scan-result-code">{result}</code>
+              {carriesIdentity && (
+                <p className="tiny" style={{ marginTop: 8 }}>
+                  <Icon name="check" size={12} /> Identitas sekolah pada kode ini ikut diterapkan, jadi arsip langsung
+                  terbuka tanpa mengatur nama sekolah lagi.
+                </p>
+              )}
               <div className="row-tight" style={{ marginTop: 10 }}>
                 <button type="button" className="btn btn-sm btn-primary" onClick={openResolved}>
                   <Icon name="arrowRight" size={14} /> Buka sekarang

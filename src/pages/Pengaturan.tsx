@@ -3,7 +3,7 @@ import { Icon } from '../components/ui/Icon';
 import { ConfirmDialog, Modal } from '../components/ui/Modal';
 import { useToast } from '../components/ui/Toast';
 import { useStore } from '../state/store';
-import { DEFAULT_PROFILE, defaultState, migrate, isAppState } from '../state/seed';
+import { DEFAULT_PROFILE, defaultState, migrate, isAppState, rememberIdentity } from '../state/seed';
 import { formatBytes } from '../lib/format';
 import { clearAll, usedBytes } from '../lib/storage';
 import { totalStoredBytes } from '../lib/blobStore';
@@ -202,6 +202,9 @@ export function Pengaturan({ navigate }: { navigate: (path: string) => void }) {
                   return;
                 }
                 actions.updateProfile(profile);
+                // The identity is also mirrored per device, and travels inside
+                // QR/share links so another phone never sees an empty setup.
+                rememberIdentity({ ...state, profile } as typeof state);
                 toast.success('Profil sekolah diperbarui.');
               }}
             >

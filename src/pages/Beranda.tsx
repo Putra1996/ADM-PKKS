@@ -8,6 +8,7 @@ import { qrDataUrl } from '../lib/qr';
 import { absoluteUrl } from '../lib/router';
 import { usePageMeta } from '../lib/hooks';
 import { ownerOf, teacherNameMap } from '../lib/owner';
+import { identityOf, withIdentity } from '../state/identity';
 
 interface Props {
   navigate: (path: string) => void;
@@ -24,9 +25,10 @@ export function Beranda({ navigate, onOpenDoc }: Props) {
     'Simpan, cari, dan baca dokumen Pengelolaan Kinerja Kepala Sekolah dalam satu arsip digital. Terintegrasi Google Drive, mode baca buku digital, dan akses cepat lewat kode QR.',
   );
 
+  const identity = useMemo(() => identityOf(state.profile), [state.profile]);
   const siteUrl = useMemo(
-    () => absoluteUrl('#/', state.settings.publicBaseUrl || undefined),
-    [state.settings.publicBaseUrl],
+    () => absoluteUrl(withIdentity('#/', identity), state.settings.publicBaseUrl || undefined),
+    [state.settings.publicBaseUrl, identity],
   );
 
   useEffect(() => {

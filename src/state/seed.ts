@@ -9,6 +9,7 @@ import type {
 } from '../lib/types';
 import { PERIODE_OPTIONS } from '../lib/types';
 import { readJson, writeJson, STORAGE_KEYS } from '../lib/storage';
+import { identityOf, mergeIdentity, type Identity } from './identity';
 
 export const STATE_VERSION = 3;
 
@@ -197,7 +198,9 @@ export function defaultState(): AppState {
     activity: seedActivity(docs),
     drive: DEFAULT_DRIVE,
     settings: DEFAULT_SETTINGS,
-    onboarded: false,
+    // First run asks nothing up front: the archive is readable immediately and
+    // the school identity is confirmed from Pengaturan or the welcome card.
+    onboarded: true,
   };
 }
 
@@ -224,10 +227,12 @@ export function migrate(raw: AppState): AppState {
     profile: { ...fresh.profile, ...raw.profile },
     settings: { ...fresh.settings, ...raw.settings },
     drive: { ...fresh.drive, ...(raw.drive ?? {}) },
-    teachers: raw.teachers?.length ? raw.teachers : fresh.teachers,
+    // An empty list is a real choice (all teachers deleted) — only a missing or
+    // malformed list falls back to the defaults.
+    teachers: Array.isArray(raw.teachers) ? raw.teachers : fresh.teachers,
     activity: Array.isArray(raw.activity) ? raw.activity.slice(0, 60) : [],
     docs: (raw.docs ?? []).map((d) => {
-      const teachers = raw.teachers?.length ? raw.teachers : fresh.teachers;
+      const teachers = Array.isArray(raw.teachers) ? raw.teachers : fresh.teachers;
       const owner = d.teacherName?.trim() || teachers.find((t) => t.id === d.teacherId)?.name;
       return {
         ...d,
@@ -241,13 +246,32 @@ export function migrate(raw: AppState): AppState {
   };
 }
 
-export function loadState(): AppState {
+/**
+ * A device that never opened this site before.
+ *
+ * There is no account and no server, so nothing can be handed down; but the
+ * school identity was mirrored to localStorage by the first visit/scan on this
+ * device, and a shared QR link can carry it too. Using it means a scan never
+ * drops the visitor back onto "atur nama sekolah".
+ */
+export function loadState(identity?: Partial<Identity>): AppState {
   const raw = readJson<AppState>(STORAGE_KEYS.state, defaultState(), isAppState);
+  const mirrored = readJson<Partial<Identity> | null>(STORAGE_KEYS.identity, null);
+  const seed = identity || mirrored ? mergeIdentity(defaultState().profile, { ...mirrored, ...identity }) : null;
   try {
-    return migrate(raw);
+    const state = migrate(raw);
+    if (!seed) return state;
+    const profile = mergeIdentity(state.profile, seed);
+    return { ...state, profile, onboarded: state.onboarded || Boolean(profile.schoolName?.trim()) };
   } catch {
-    return defaultState();
+    const fresh = defaultState();
+    return seed ? { ...fresh, profile: mergeIdentity(fresh.profile, seed) } : fresh;
   }
+}
+
+/** Remember the identity of this deployment on this device. */
+export function rememberIdentity(state: AppState): void {
+  if (state.profile.schoolName?.trim()) writeJson(STORAGE_KEYS.identity, identityOf(state.profile));
 }
 
 export function saveState(state: AppState): boolean {

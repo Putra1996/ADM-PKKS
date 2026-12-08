@@ -1,13 +1,15 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { SearchDialog } from './components/SearchDialog';
 import { Onboarding } from './components/Onboarding';
+import { WelcomeCard } from './components/WelcomeCard';
 import { Icon } from './components/ui/Icon';
 import { parseHashQuery, useRouter } from './lib/router';
 import { useDocumentChrome } from './lib/hooks';
 import { useStore } from './state/store';
 import { Beranda } from './pages/Beranda';
+import { identityFromQuery } from './state/identity';
 
 // Route-level code splitting keeps the first load small.
 const Arsip = lazy(() => import('./pages/Arsip').then((m) => ({ default: m.Arsip })));
@@ -49,7 +51,32 @@ export function App() {
   const { route, navigate } = useRouter();
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState<Record<string, string>>(() => parseHashQuery());
-  const [showOnboarding, setShowOnboarding] = useState(!state.onboarded);
+  // Only an explicit request (`?atur=1`, or the Pengaturan button) opens the
+  // setup form. Arriving from a QR code must land on the content instead.
+  const [showOnboarding, setShowOnboarding] = useState(false);
+  const [setupPrompt, setSetupPrompt] = useState(false);
+
+  // Adopt the school identity carried by a share link / QR code, so scanning a
+  // printed code never re-asks "atur nama sekolah".
+  const linkedIdentity = useMemo(() => identityFromQuery(query), [query]);
+  useEffect(() => {
+    if (!linkedIdentity.schoolName) return;
+    actions.adoptIdentity(linkedIdentity);
+  }, [linkedIdentity, actions]);
+
+  // Opening the setup form is a one-shot request: remember that it was asked
+  // for so finishing it (which strips `?atur=1` from the URL) does not reopen it.
+  const setupRequested = useRef(false);
+  useEffect(() => {
+    if (query.atur === '1') {
+      setupRequested.current = true;
+      setShowOnboarding(true);
+      return;
+    }
+    if (setupRequested.current) return;
+    // Nudge (never block) when the identity is still the placeholder.
+    setSetupPrompt(!state.profile.schoolName?.trim());
+  }, [query.atur, state.profile.schoolName]);
 
   useDocumentChrome({
     theme: state.settings.theme,
@@ -150,6 +177,20 @@ export function App() {
       </main>
       <Footer navigate={navigate} />
 
+      {setupPrompt && (
+        <WelcomeCard
+          onDismiss={() => setSetupPrompt(false)}
+          onOpenSettings={() => {
+            setSetupPrompt(false);
+            navigate('#/pengaturan?tab=profil');
+          }}
+          onStart={() => {
+            setSetupPrompt(false);
+            setShowOnboarding(true);
+          }}
+        />
+      )}
+
       <SearchDialog
         open={searchOpen}
         onClose={() => setSearchOpen(false)}
@@ -160,8 +201,18 @@ export function App() {
       {showOnboarding && (
         <Onboarding
           onDone={() => {
+            setupRequested.current = false;
             setShowOnboarding(false);
+            actions.finishOnboarding();
             actions.log({ kind: 'settings', message: 'Menyelesaikan pengaturan awal' });
+            // Drop `?atur=1` from state *and* the URL, otherwise the effect below
+            // reopens the form as soon as the profile changes.
+            setQuery((prev) => {
+              const { atur: _atur, ...rest } = prev;
+              return rest;
+            });
+            const clean = window.location.hash.split('?')[0];
+            window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}${clean}`);
           }}
         />
       )}
