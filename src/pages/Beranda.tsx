@@ -7,6 +7,7 @@ import { formatDateLong, formatNumber, formatRelative } from '../lib/format';
 import { qrDataUrl } from '../lib/qr';
 import { absoluteUrl } from '../lib/router';
 import { usePageMeta } from '../lib/hooks';
+import { ownerOf, teacherNameMap } from '../lib/owner';
 
 interface Props {
   navigate: (path: string) => void;
@@ -40,7 +41,8 @@ export function Beranda({ navigate, onOpenDoc }: Props) {
 
   const readCount = docs.filter((d) => (d.progress ?? 0) > 0).length;
   const completion = docs.length ? Math.round((readCount / docs.length) * 100) : 0;
-  const teacherName = (id: string) => state.teachers.find((t) => t.id === id)?.name ?? 'Kepala Sekolah';
+  const names = useMemo(() => teacherNameMap(state.teachers), [state.teachers]);
+  const teacherName = (doc: (typeof docs)[number]) => ownerOf(doc, names);
 
   return (
     <div className="page home">
@@ -223,7 +225,7 @@ export function Beranda({ navigate, onOpenDoc }: Props) {
               <DocCard
                 key={doc.id}
                 doc={doc}
-                teacherName={teacherName(doc.teacherId)}
+                teacherName={teacherName(doc)}
                 onOpen={onOpenDoc}
                 onToggleFavorite={actions.toggleFavorite}
               />
@@ -258,7 +260,7 @@ export function Beranda({ navigate, onOpenDoc }: Props) {
                   <span style={{ flex: 1, minWidth: 0 }}>
                     <strong className="recent-title">{doc.title}</strong>
                     <small>
-                      {doc.category} · {teacherName(doc.teacherId)}
+                      {doc.category} · {teacherName(doc)}
                     </small>
                   </span>
                   <span className="tiny recent-date">{formatRelative(doc.updatedAt)}</span>

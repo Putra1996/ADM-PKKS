@@ -4,9 +4,11 @@ import { DocCard } from '../components/DocCard';
 import { ConfirmDialog } from '../components/ui/Modal';
 import { DocForm } from '../components/DocForm';
 import { useStore } from '../state/store';
+import { useToast } from '../components/ui/Toast';
 import { CATEGORIES, CATEGORY_META, type Category, type DocumentItem, type DocKind } from '../lib/types';
 import { formatNumber } from '../lib/format';
 import { usePageMeta, usePersistentState } from '../lib/hooks';
+import { ownerOf, teacherNameMap } from '../lib/owner';
 
 type SortKey = 'terbaru' | 'judul' | 'kategori' | 'populer';
 type ViewMode = 'grid' | 'list';
@@ -16,14 +18,25 @@ interface Props {
   onOpenDoc: (id: string) => void;
   initialQuery?: string;
   initialCategory?: string;
+  /** `?edit=<id>` — open the form pre-filled with this document. */
+  initialEditId?: string;
   autoOpenForm?: boolean;
   onConsumeParams: () => void;
 }
 
-export function Arsip({ navigate, onOpenDoc, initialQuery, initialCategory, autoOpenForm, onConsumeParams }: Props) {
+export function Arsip({
+  navigate,
+  onOpenDoc,
+  initialQuery,
+  initialCategory,
+  initialEditId,
+  autoOpenForm,
+  onConsumeParams,
+}: Props) {
   usePageMeta('Arsip Dokumen — ADM PKKS', 'Telusuri, filter, dan kelola seluruh dokumen PKKS.');
 
   const { state, actions } = useStore();
+  const toast = useToast();
   const [query, setQuery] = usePersistentState<string>('archive.query', '');
   const [category, setCategory] = useState<Category | 'semua'>((initialCategory as Category) || 'semua');
   const [kind, setKind] = useState<DocKind | 'semua'>('semua');
@@ -39,11 +52,19 @@ export function Arsip({ navigate, onOpenDoc, initialQuery, initialCategory, auto
   useEffect(() => {
     if (initialQuery) setQuery(initialQuery);
     if (initialCategory) setCategory(initialCategory as Category);
-    if (autoOpenForm) setFormOpen(true);
-    if (initialQuery || initialCategory || autoOpenForm) onConsumeParams();
-  }, [initialQuery, initialCategory, autoOpenForm]);
+    if (autoOpenForm) {
+      setEditing(null);
+      setFormOpen(true);
+    }
+    const target = initialEditId ? state.docs.find((d) => d.id === initialEditId) : undefined;
+    if (target) {
+      setEditing(target);
+      setFormOpen(true);
+    }
+    if (initialQuery || initialCategory || autoOpenForm || initialEditId) onConsumeParams();
+  }, [initialQuery, initialCategory, autoOpenForm, initialEditId, state.docs, onConsumeParams]);
 
-  const teacherName = useMemo(() => new Map(state.teachers.map((t) => [t.id, t.name])), [state.teachers]);
+  const teacherName = useMemo(() => teacherNameMap(state.teachers), [state.teachers]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -61,7 +82,7 @@ export function Arsip({ navigate, onOpenDoc, initialQuery, initialCategory, auto
         doc.periode,
         doc.tags.join(' '),
         doc.fileName ?? '',
-        teacherName.get(doc.teacherId) ?? '',
+        ownerOf(doc, teacherName),
       ]
         .join(' ')
         .toLowerCase();
@@ -193,14 +214,19 @@ export function Arsip({ navigate, onOpenDoc, initialQuery, initialCategory, auto
         </div>
 
         <div className="chip-row" style={{ marginTop: 14 }}>
-          <button type="button" className="chip" aria-pressed={category === 'semua'} onClick={() => setCategory('semua')}>
+          <button
+            type="button"
+            className={`chip${category === 'semua' ? ' is-active' : ''}`}
+            aria-pressed={category === 'semua'}
+            onClick={() => setCategory('semua')}
+          >
             Semua kategori
           </button>
           {CATEGORIES.map((cat) => (
             <button
               key={cat}
               type="button"
-              className="chip"
+              className={`chip${category === cat ? ' is-active' : ''}`}
               aria-pressed={category === cat}
               onClick={() => setCategory(cat)}
               style={category === cat ? undefined : { borderColor: CATEGORY_META[cat].color + '55' }}
@@ -277,7 +303,7 @@ export function Arsip({ navigate, onOpenDoc, initialQuery, initialCategory, auto
             <div key={doc.id} className="doc-card-wrap">
               <DocCard
                 doc={doc}
-                teacherName={teacherName.get(doc.teacherId)}
+                teacherName={ownerOf(doc, teacherName)}
                 onOpen={onOpenDoc}
                 onToggleFavorite={actions.toggleFavorite}
               />
@@ -350,7 +376,7 @@ export function Arsip({ navigate, onOpenDoc, initialQuery, initialCategory, auto
                       {doc.category}
                     </span>
                   </td>
-                  <td className="muted">{teacherName.get(doc.teacherId) ?? '—'}</td>
+                  <td className="muted">{ownerOf(doc, teacherName)}</td>
                   <td className="muted mono">{new Date(doc.updatedAt).toLocaleDateString('id-ID')}</td>
                   <td className="num">{doc.views}</td>
                   <td>
@@ -403,8 +429,16 @@ export function Arsip({ navigate, onOpenDoc, initialQuery, initialCategory, auto
         message={`“${deleting?.title ?? ''}” akan dihapus dari arsip. Berkas asli di Google Drive tidak terhapus.`}
         onCancel={() => setDeleting(null)}
         onConfirm={() => {
-          if (deleting) actions.deleteDoc(deleting.id);
+          const target = deleting;
           setDeleting(null);
+          if (!target) return;
+          actions.deleteDoc(target.id);
+          toast.success(`“${target.title}” dihapus dari arsip.`, {
+            label: 'Urungkan',
+            // Restoring re-adds the record; the file itself is still in IndexedDB
+            // because it is only purged when the archive is wiped.
+            onClick: () => actions.restoreDoc(target),
+          });
         }}
       />
     </div>

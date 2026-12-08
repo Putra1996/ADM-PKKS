@@ -21,6 +21,9 @@ import { usePageMeta } from '../lib/hooks';
 
 type Step = 'pengaturan' | 'jelajah';
 
+/** Sentinel for "detect the category from the file name". */
+const AUTO_CATEGORY = 'otomatis';
+
 export function Drive({ navigate, onOpenDoc }: { navigate: (path: string) => void; onOpenDoc: (id: string) => void }) {
   const { state, actions, newId } = useStore();
   const toast = useToast();
@@ -35,7 +38,7 @@ export function Drive({ navigate, onOpenDoc }: { navigate: (path: string) => voi
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [category, setCategory] = useState<Category>('Dokumen Akuntabilitas');
+  const [category, setCategory] = useState<string>(AUTO_CATEGORY);
   const [periode, setPeriode] = useState<string>(PERIODE_OPTIONS[0]);
   const [configError, setConfigError] = useState('');
   const [showGuide, setShowGuide] = useState(false);
@@ -49,11 +52,15 @@ export function Drive({ navigate, onOpenDoc }: { navigate: (path: string) => voi
     return parsed?.folderId ?? '';
   }, [folderInput]);
 
+  // Load the saved folder as soon as the explorer opens, on connect, and after
+  // saving a new folder. Guarded by the abort controller inside `loadFiles`.
+  const loadRef = useRef(loadFiles);
+  loadRef.current = loadFiles;
   useEffect(() => {
-    if (step === 'jelajah' && state.drive.folderId === customFolderId && customFolderId) {
-      void loadFiles();
-    }
-  }, [step, customFolderId, token]);
+    if (step !== 'jelajah') return;
+    if (!state.drive.folderId) return;
+    void loadRef.current();
+  }, [step, state.drive.folderId, state.drive.apiKey, token]);
 
   const saveConfig = () => {
     setConfigError('');
@@ -150,6 +157,7 @@ export function Drive({ navigate, onOpenDoc }: { navigate: (path: string) => voi
       return;
     }
     const existing = new Set(state.docs.map((d) => d.driveFileId).filter(Boolean));
+    const autoCategory = category === AUTO_CATEGORY;
     const docs: DocumentItem[] = chosen
       .filter((f) => !existing.has(f.id))
       .map((f) => {
@@ -158,7 +166,7 @@ export function Drive({ navigate, onOpenDoc }: { navigate: (path: string) => voi
         return {
           id,
           title: f.name.replace(/\.[^.]+$/, ''),
-          category: guessCategoryFromName(f.name) as Category,
+          category: (autoCategory ? guessCategoryFromName(f.name) : category) as Category,
           kind,
           description: `Berkas Google Drive · ${mimeLabel(f.mimeType)}${f.size ? ` · ${formatBytes(Number(f.size))}` : ''}`,
           tags: ['drive', mimeLabel(f.mimeType).toLowerCase()],
@@ -437,14 +445,19 @@ export function Drive({ navigate, onOpenDoc }: { navigate: (path: string) => voi
             </label>
             <label className="field" style={{ minWidth: 200 }}>
               <span className="label">Kategori default</span>
-              <select className="select" value={category} onChange={(e) => setCategory(e.target.value as Category)}>
+              <select className="select" value={category} onChange={(e) => setCategory(e.target.value)}>
+                <option value={AUTO_CATEGORY}>Otomatis dari nama berkas</option>
                 {CATEGORIES.map((c) => (
                   <option key={c} value={c}>
                     {c}
                   </option>
                 ))}
               </select>
-              <span className="hint">Kategori otomatis ditebak dari nama berkas.</span>
+              <span className="hint">
+                {category === AUTO_CATEGORY
+                  ? 'Kategori ditebak dari nama berkas (mis. “laporan” → Dokumen Akuntabilitas).'
+                  : `Semua berkas yang diimpor masuk ke kategori “${category}”.`}
+              </span>
             </label>
           </div>
 

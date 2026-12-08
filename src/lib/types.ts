@@ -39,6 +39,13 @@ export interface DocumentItem {
   description: string;
   tags: string[];
   teacherId: string;
+  /**
+   * Snapshot of the owner name.
+   *
+   * Kept so a document still shows who owns it after the teacher is removed
+   * from the list (or after a backup is restored on another device).
+   */
+  teacherName?: string;
   periode: string;
   source: DocSource;
   /** Google Drive file id, when the document lives in Drive. */

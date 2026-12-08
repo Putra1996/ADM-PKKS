@@ -4,7 +4,7 @@ import { Footer } from './components/Footer';
 import { SearchDialog } from './components/SearchDialog';
 import { Onboarding } from './components/Onboarding';
 import { Icon } from './components/ui/Icon';
-import { useRouter } from './lib/router';
+import { parseHashQuery, useRouter } from './lib/router';
 import { useDocumentChrome } from './lib/hooks';
 import { useStore } from './state/store';
 import { Beranda } from './pages/Beranda';
@@ -31,19 +31,6 @@ function PageFallback() {
   );
 }
 
-/** Read `?kategori=`, `?tambah=1`, `?edit=` style hints from the hash query. */
-function parseHashQuery(): Record<string, string> {
-  if (typeof window === 'undefined') return {};
-  const raw = window.location.hash;
-  const qi = raw.indexOf('?');
-  if (qi === -1) return {};
-  const params = new URLSearchParams(raw.slice(qi + 1));
-  const out: Record<string, string> = {};
-  params.forEach((v, k) => {
-    out[k] = v;
-  });
-  return out;
-}
 
 const PAGE_TITLES: Partial<Record<string, string>> = {
   arsip: 'Arsip dokumen',
@@ -115,6 +102,7 @@ export function App() {
             onOpenDoc={openDoc}
             initialQuery={query.q}
             initialCategory={query.kategori}
+            initialEditId={query.edit}
             autoOpenForm={query.tambah === '1'}
             onConsumeParams={consumeParams}
           />

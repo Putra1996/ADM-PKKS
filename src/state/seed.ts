@@ -226,13 +226,18 @@ export function migrate(raw: AppState): AppState {
     drive: { ...fresh.drive, ...(raw.drive ?? {}) },
     teachers: raw.teachers?.length ? raw.teachers : fresh.teachers,
     activity: Array.isArray(raw.activity) ? raw.activity.slice(0, 60) : [],
-    docs: (raw.docs ?? []).map((d) => ({
-      ...d,
-      tags: Array.isArray(d.tags) ? d.tags : [],
-      favorite: Boolean(d.favorite),
-      pinned: Boolean(d.pinned),
-      views: Number(d.views) || 0,
-    })),
+    docs: (raw.docs ?? []).map((d) => {
+      const teachers = raw.teachers?.length ? raw.teachers : fresh.teachers;
+      const owner = d.teacherName?.trim() || teachers.find((t) => t.id === d.teacherId)?.name;
+      return {
+        ...d,
+        tags: Array.isArray(d.tags) ? d.tags : [],
+        favorite: Boolean(d.favorite),
+        pinned: Boolean(d.pinned),
+        views: Number(d.views) || 0,
+        teacherName: owner || undefined,
+      };
+    }),
   };
 }
 

@@ -2727,6 +2727,23 @@ main:focus {
   color: var(--ink-3);
 }
 
+/* Document count per teacher: its own line so long NIPs never squeeze it out. */
+.teacher-list .teacher-docs {
+  margin-top: 2px;
+  color: var(--ink-2);
+  font-weight: 600;
+}
+
+@media (max-width: 480px) {
+  .teacher-list li {
+    gap: 10px;
+  }
+  .teacher-list strong {
+    font-size: 12.5px;
+    overflow-wrap: anywhere;
+  }
+}
+
 .data-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
