@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0f766e" />
+    <meta name="description" content="Ruang Arsip Digital PKKS — penyimpanan, pencarian, dan pembacaan dokumen Pengelolaan Kinerja Kepala Sekolah dari Google Drive dengan mode baca buku digital dan akses cepat lewat kode QR." />
+    <title>ADM PKKS — Arsip Digital Pengelolaan Kinerja Kepala Sekolah</title>
+    <link rel="icon" type="image/svg+xml" href="/icons/favicon.svg" />
+    <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="preload" href="/fonts/plus-jakarta-sans-latin.woff2" as="font" type="font/woff2" crossorigin />
+
+    <!-- Social sharing -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="ADM PKKS" />
+    <meta property="og:title" content="ADM PKKS — Arsip Digital Pengelolaan Kinerja Kepala Sekolah" />
+    <meta property="og:description" content="Simpan, cari, dan baca dokumen PKKS dalam satu arsip digital. Terhubung Google Drive, mode baca buku, dan akses cepat lewat kode QR." />
+    <meta property="og:image" content="/icons/icon-512.png" />
+    <meta property="og:locale" content="id_ID" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="ADM PKKS" />
+    <meta name="format-detection" content="telephone=no" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "ADM PKKS",
+        "alternateName": "Arsip Digital Pengelolaan Kinerja Kepala Sekolah",
+        "applicationCategory": "EducationalApplication",
+        "operatingSystem": "Any (web)",
+        "inLanguage": "id",
+        "description": "Arsip digital dokumen Pengelolaan Kinerja Kepala Sekolah dengan integrasi Google Drive, mode baca buku digital, dan akses cepat melalui kode QR.",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "IDR" },
+        "featureList": [
+          "Arsip dokumen PKKS berkategori",
+          "Integrasi Google Drive",
+          "Mode baca buku digital",
+          "Generator dan pemindai kode QR",
+          "Dapat dipasang sebagai aplikasi (PWA)"
+        ]
+      }
+    </script>
+    <style>
+      :root { color-scheme: light dark; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+        background: #f6f8f7; color: #10201d;
+      }
+      @media (prefers-color-scheme: dark) { body { background: #0b1514; color: #e6f0ec; } }
+      #boot {
+        min-height: 100vh; display: grid; place-items: center; gap: 14px;
+        text-align: center; padding: 24px; box-sizing: border-box;
+      }
+      #boot .mark {
+        width: 58px; height: 58px; border-radius: 16px; position: relative;
+        background: linear-gradient(135deg,#0f766e,#0d9488 55%,#f59e0b);
+        box-shadow: 0 10px 30px rgba(15,118,110,.35);
+        animation: pulse 1.6s ease-in-out infinite; margin: 0 auto;
+      }
+      #boot p { margin: 0; font-size: 14px; opacity: .7; }
+      @keyframes pulse { 0%,100% { transform: scale(1); opacity: 1 } 50% { transform: scale(.92); opacity: .75 } }
+      @media (prefers-reduced-motion: reduce) { #boot .mark { animation: none } }
+    </style>
+  </head>
+  <body>
+    <div id="boot">
+      <div>
+        <div class="mark"></div>
+        <p style="margin-top:16px;font-weight:600;opacity:.9">Menyiapkan arsip PKKS…</p>
+      </div>
+    </div>
+    <noscript>
+      <div style="max-width:520px;margin:80px auto;padding:24px;font-family:system-ui;line-height:1.6">
+        <h1 style="font-size:20px">JavaScript dinonaktifkan</h1>
+        <p>ADM PKKS memerlukan JavaScript untuk menampilkan arsip dokumen. Aktifkan JavaScript di
+        peramban Anda, lalu muat ulang halaman ini.</p>
+      </div>
+    </noscript>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

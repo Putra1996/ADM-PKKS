@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="850" viewBox="0 0 1200 850" role="img" aria-label="Sertifikat komunitas belajar">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f7fbfa"/><stop offset="1" stop-color="#eaf6f3"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#0f766e"/><stop offset=".6" stop-color="#14a08d"/><stop offset="1" stop-color="#f59e0b"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="850" fill="url(#bg)"/>
+  <rect x="0" y="0" width="1200" height="14" fill="url(#accent)"/>
+  <rect x="36" y="36" width="1128" height="778" fill="none" stroke="#cfe3de" stroke-width="2" rx="18"/>
+  <g font-family="Helvetica, Arial, sans-serif">
+    <text x="600" y="128" text-anchor="middle" font-size="22" letter-spacing="6" fill="#0f766e" font-weight="bold">ADM PKKS · SMP NEGERI 2 CILACAP</text>
+    <text x="600" y="228" text-anchor="middle" font-size="62" font-weight="bold" fill="#10201d">Sertifikat</text>
+    <text x="600" y="268" text-anchor="middle" font-size="24" fill="#5d7a74">Bukti Perilaku Kerja BerAKHLAK · Triwulan I 2026</text>
+    <text x="600" y="352" text-anchor="middle" font-size="20" fill="#5d7a74">Diberikan kepada</text>
+    <text x="600" y="416" text-anchor="middle" font-size="44" font-weight="bold" fill="#0f766e">Hadi Saputra, S.Kom.</text>
+    <line x1="380" y1="444" x2="820" y2="444" stroke="#cfe3de" stroke-width="2"/>
+    <text x="600" y="496" text-anchor="middle" font-size="19" fill="#33514b">Atas partisipasi aktif sebagai fasilitator komunitas belajar</text>
+    <text x="600" y="526" text-anchor="middle" font-size="19" fill="#33514b">dengan fokus perilaku <tspan font-weight="bold" fill="#10201d">Kolaboratif</tspan> dan berbagi praktik baik</text>
+    <text x="600" y="556" text-anchor="middle" font-size="19" fill="#33514b">kepada 32 guru lintas mata pelajaran.</text>
+    <g transform="translate(600 660)">
+      <circle cx="-200" cy="0" r="46" fill="#0f766e" opacity=".12"/>
+      <circle cx="-200" cy="0" r="34" fill="none" stroke="#0f766e" stroke-width="2"/>
+      <path d="M-212 0 l8 8 l16 -16" fill="none" stroke="#0f766e" stroke-width="3" stroke-linecap="round"/>
+      <text x="0" y="-4" text-anchor="middle" font-size="20" font-weight="bold" fill="#10201d">Drs. Bambang Prasetyo, M.Pd.</text>
+      <text x="0" y="24" text-anchor="middle" font-size="15" fill="#5d7a74">Kepala SMP Negeri 2 Cilacap</text>
+      <text x="200" y="-4" text-anchor="middle" font-size="16" fill="#5d7a74">Cilacap, 31 Maret 2026</text>
+      <text x="200" y="24" text-anchor="middle" font-size="15" fill="#5d7a74">Arsip Digital PKKS</text>
+    </g>
+  </g>
+  <rect x="0" y="814" width="1200" height="36" fill="#0f766e"/>
+  <text x="600" y="838" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#ffffff" letter-spacing="2">DOKUMEN CONTOH · ARSIP DIGITAL PKKS</text>
+</svg>
