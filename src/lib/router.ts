@@ -57,10 +57,30 @@ export function routeToHash(route: Route): string {
   }
 }
 
+/**
+ * Derive a route from a path-style URL (`/arsip`, `/lihat/<id>`).
+ *
+ * Hash routing is the source of truth, but links that arrive without a hash —
+ * PWA shortcuts, older bookmarks, or `/arsip` typed by hand — should still open
+ * the right page instead of silently landing on the home screen.
+ */
+export function parsePathRoute(pathname: string, appBase = '/'): Route {
+  const base = appBase.endsWith('/') ? appBase : `${appBase}/`;
+  const relative = pathname.startsWith(base) ? pathname.slice(base.length) : pathname.replace(/^\//, '');
+  const clean = relative.replace(/^\/+|\/+$/g, '').replace(/index\.html$/, '');
+  return clean ? parseRoute(`#/${clean}`) : { name: 'beranda' };
+}
+
+/** Current route: the hash wins, otherwise fall back to the pathname. */
+export function currentRoute(): Route {
+  if (typeof window === 'undefined') return { name: 'beranda' };
+  return window.location.hash
+    ? parseRoute(window.location.hash)
+    : parsePathRoute(window.location.pathname, import.meta.env.BASE_URL || '/');
+}
+
 export function useRouter() {
-  const [route, setRoute] = useState<Route>(() =>
-    parseRoute(typeof window === 'undefined' ? '' : window.location.hash),
-  );
+  const [route, setRoute] = useState<Route>(() => currentRoute());
 
   useEffect(() => {
     const onChange = () => setRoute(parseRoute(window.location.hash));

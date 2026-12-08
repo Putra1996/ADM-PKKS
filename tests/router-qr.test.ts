@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseRoute, routeToHash, absoluteUrl } from '../src/lib/router';
+import { parseRoute, parsePathRoute, currentRoute, routeToHash, routeToPath, absoluteUrl } from '../src/lib/router';
 import { describePayload, resolveScannedCode } from '../src/lib/qr';
 
 describe('parseRoute', () => {
@@ -101,5 +101,39 @@ describe('QR payloads', () => {
     expect(describePayload('https://adm.sch.id/#/lihat/x').label).toBe('Dokumen ADM PKKS');
     expect(describePayload('https://example.com').label).toBe('Tautan web');
     expect(describePayload('%%%').label).toBe('Tidak dikenali');
+  });
+});
+
+describe('path routes (PWA shortcuts & direct links)', () => {
+  it('maps pathnames to the same routes as hashes', () => {
+    expect(parsePathRoute('/arsip').name).toBe('arsip');
+    expect(parsePathRoute('/pindai').name).toBe('pindai');
+    expect(parsePathRoute('/').name).toBe('beranda');
+    expect(parsePathRoute('/index.html').name).toBe('beranda');
+    const doc = parsePathRoute('/lihat/sample-1');
+    expect(doc).toEqual({ name: 'lihat', docId: 'sample-1' });
+  });
+
+  it('resolves a deployment sub-path', () => {
+    expect(parsePathRoute('/adm-pkks/arsip', '/adm-pkks/').name).toBe('arsip');
+  });
+
+  it('round-trips routeToPath back through parsePathRoute', () => {
+    for (const route of [
+      { name: 'arsip' as const },
+      { name: 'qr' as const },
+      { name: 'lihat' as const, docId: 'sample 2' },
+    ]) {
+      expect(parsePathRoute(routeToPath(route))).toEqual(route);
+    }
+  });
+
+  it('prefers the hash over the pathname', () => {
+    window.history.replaceState(null, '', '/bantuan#/qr');
+    try {
+      expect(currentRoute().name).toBe('qr');
+    } finally {
+      window.history.replaceState(null, '', '/');
+    }
   });
 });
