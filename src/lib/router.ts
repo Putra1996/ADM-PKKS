@@ -35,6 +35,20 @@ export function parseRoute(hash: string): Route {
   return { name: head as Exclude<Route, { name: 'lihat' } | { name: 'tidak-ditemukan' }>['name'] };
 }
 
+/** Read `?kategori=`, `?tab=`, `?tambah=1` style hints from the hash query. */
+export function parseHashQuery(): Record<string, string> {
+  if (typeof window === 'undefined') return {};
+  const raw = window.location.hash;
+  const qi = raw.indexOf('?');
+  if (qi === -1) return {};
+  const params = new URLSearchParams(raw.slice(qi + 1));
+  const out: Record<string, string> = {};
+  params.forEach((v, k) => {
+    out[k] = v;
+  });
+  return out;
+}
+
 /**
  * Path-style link for the current route (`/arsip`, `/lihat/<id>`).
  * Used by the web manifest so PWA shortcuts open the right page.

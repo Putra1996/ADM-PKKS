@@ -98,7 +98,8 @@ export function resolveScannedCode(raw: string): { type: 'internal'; hash: strin
     if (hash.startsWith('#/')) return { type: 'internal', hash };
     return { type: 'external', url: text };
   } catch {
-    if (/^\/?lihat\//.test(text) || /^arsip$|^drive$|^qr$/.test(text)) {
+    // Bare app paths such as `/arsip`, `lihat/<id>`, or `pindai`.
+    if (/^\/?(lihat|arsip|drive|qr|pindai|pengaturan|bantuan|tentang)(\/|$|\?)/.test(text)) {
       return { type: 'internal', hash: text.startsWith('/') ? `#${text}` : `#/${text}` };
     }
     return { type: 'invalid' };

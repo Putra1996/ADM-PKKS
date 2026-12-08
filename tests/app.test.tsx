@@ -237,7 +237,7 @@ describe('Settings', () => {
     expect(document.documentElement.style.getPropertyValue('--text-scale')).toBeTruthy();
   });
 
-  it('adds a teacher and blocks duplicate removal when in use', async () => {
+  it('adds a teacher and confirms before deleting one that owns documents', async () => {
     const user = userEvent.setup();
     renderApp('#/pengaturan');
     await screen.findByRole('heading', { name: /Atur arsip Anda/i });
@@ -245,8 +245,14 @@ describe('Settings', () => {
     await user.type(screen.getByLabelText(/Nama lengkap & gelar/i), 'Test Guru, S.Pd.');
     await user.click(screen.getByRole('button', { name: /Tambah guru/i }));
     expect(await screen.findByText('Test Guru, S.Pd.')).toBeInTheDocument();
+
     await user.click(screen.getByRole('button', { name: /Hapus Drs. Bambang Prasetyo/i }));
-    expect(await screen.findByText(/Tidak dapat menghapus/i)).toBeInTheDocument();
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog.textContent).toMatch(/dokumen/);
+    await user.click(within(dialog).getByRole('button', { name: /Hapus guru/i }));
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: /Hapus Drs. Bambang Prasetyo/i })).not.toBeInTheDocument(),
+    );
   });
 
   it('exports a backup file', async () => {

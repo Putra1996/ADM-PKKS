@@ -29,6 +29,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const toast = useCallback<ToastApi['toast']>((message, kind = 'info', action) => {
     counter.current += 1;
     const id = counter.current;
+    // Keep the stack small — three messages is the most anyone reads at once.
     setItems((prev) => [...prev.slice(-2), { id, message, kind, action }]);
     window.setTimeout(() => dismiss(id), kind === 'error' ? 6500 : 4200);
   }, [dismiss]);

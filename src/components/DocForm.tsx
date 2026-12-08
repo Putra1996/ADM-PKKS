@@ -35,12 +35,14 @@ export function DocForm({ open, initial, onClose, onSaved }: Props) {
   const [file, setFile] = useState<File | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const [storedFile, setStoredFile] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setErrors({});
     setBusy(false);
     setFile(null);
+    setStoredFile(Boolean(initial?.blobKey || initial?.url));
     if (initial) {
       setTitle(initial.title);
       setCategory(initial.category);
@@ -51,11 +53,11 @@ export function DocForm({ open, initial, onClose, onSaved }: Props) {
       setMode(
         initial.kind === 'note'
           ? 'note'
-          : initial.source === 'url' && !initial.driveFileId
-            ? 'link'
-            : initial.driveFileId
-              ? 'drive'
-              : 'upload',
+          : initial.driveFileId
+            ? 'drive'
+            : initial.source === 'local' || initial.blobKey
+              ? 'upload'
+              : 'link',
       );
       setDriveLink(initial.driveFileId ? `https://drive.google.com/file/d/${initial.driveFileId}/view` : '');
       setExternalUrl(initial.url ?? '');
@@ -78,17 +80,20 @@ export function DocForm({ open, initial, onClose, onSaved }: Props) {
     const next: Record<string, string> = {};
     if (!title.trim()) next.title = 'Judul dokumen wajib diisi.';
     if (title.trim().length > 140) next.title = 'Judul maksimal 140 karakter.';
-    if (!teacherId) next.teacher = 'Pilih guru pemilik dokumen.';
+
     if (mode === 'drive' && !driveLink.trim()) next.driveLink = 'Tempel tautan Google Drive dokumen.';
     if (mode === 'drive' && driveLink.trim() && !parseDriveLink(driveLink.trim())) {
       next.driveLink = 'Tautan Drive tidak dikenali. Contoh: https://drive.google.com/file/d/ID/view';
     }
+    // A document may keep a relative/app file (samples live under /sample/…),
+    // so only require http(s) for the links the user actually typed.
     if (mode === 'link') {
       if (!externalUrl.trim()) next.externalUrl = 'Alamat tautan wajib diisi.';
-      else if (!/^https?:\/\//i.test(externalUrl.trim())) next.externalUrl = 'Tautan harus diawali http:// atau https://';
+      else if (!/^(https?:\/\/|\/|\.{0,2}\/)/i.test(externalUrl.trim()))
+        next.externalUrl = 'Tautan harus diawali http:// atau https://';
     }
     if (mode === 'note' && noteContent.trim().length < 10) next.note = 'Isi catatan minimal 10 karakter.';
-    if (mode === 'upload' && !file && !initial) next.file = 'Pilih berkas PDF atau gambar.';
+    if (mode === 'upload' && !file && !storedFile) next.file = 'Pilih berkas PDF atau gambar.';
     setErrors(next);
     return Object.keys(next).length === 0;
   };
@@ -196,8 +201,10 @@ export function DocForm({ open, initial, onClose, onSaved }: Props) {
   const fileHint = file
     ? `${file.name} · ${formatBytes(file.size)}`
     : initial?.fileName
-      ? `Berkas tersimpan: ${initial.fileName}`
-      : 'PDF atau gambar, maksimal 25 MB.';
+      ? `Berkas tersimpan: ${initial.fileName} — unggah berkas baru hanya bila ingin menggantinya.`
+      : initial?.url
+        ? 'Berkas sudah tertaut; unggah berkas baru hanya bila ingin menggantinya.'
+        : 'PDF atau gambar, maksimal 25 MB.';
 
   return (
     <Modal
@@ -276,8 +283,9 @@ export function DocForm({ open, initial, onClose, onSaved }: Props) {
           </select>
         </label>
         <label className="field">
-          <span className="label">Guru / pemilik *</span>
+          <span className="label">Guru / pemilik</span>
           <select className="select" value={teacherId} onChange={(e) => setTeacherId(e.target.value)}>
+            <option value="">Tanpa pemilik</option>
             {state.teachers.map((t) => (
               <option key={t.id} value={t.id}>
                 {t.name}

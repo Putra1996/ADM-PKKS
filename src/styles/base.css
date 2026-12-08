@@ -819,7 +819,10 @@ html[data-reduce-motion='true'] *::after {
   transform: translateX(-50%);
   display: grid;
   gap: 10px;
-  width: min(440px, calc(100vw - 32px));
+  width: min(440px, calc(100vw - 24px));
+  max-height: min(55vh, 420px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   pointer-events: none;
 }
 

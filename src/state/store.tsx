@@ -17,9 +17,11 @@ import type {
   Teacher,
 } from '../lib/types';
 import { defaultState, loadState, saveState, sampleDocs, STATE_VERSION } from './seed';
+import { ownerOf } from '../lib/owner';
 
 type Action =
   | { type: 'add-doc'; doc: DocumentItem }
+  | { type: 'restore-doc'; doc: DocumentItem }
   | { type: 'add-docs'; docs: DocumentItem[] }
   | { type: 'update-doc'; id: string; patch: Partial<DocumentItem> }
   | { type: 'delete-doc'; id: string }
@@ -32,8 +34,9 @@ type Action =
   | { type: 'update-drive'; patch: Partial<DriveConfig> }
   | { type: 'add-teacher'; teacher: Teacher }
   | { type: 'update-teacher'; id: string; patch: Partial<Teacher> }
-  | { type: 'remove-teacher'; id: string }
+  | { type: 'remove-teacher'; id: string; reassignTo?: string; docIds?: string[] }
   | { type: 'log'; entry: Omit<ActivityEntry, 'id' | 'at'> }
+  | { type: 'restore-teacher'; teacher: Teacher; docs: { id: string; teacherId: string }[] }
   | { type: 'clear-activity' }
   | { type: 'finish-onboarding' }
   | { type: 'restore-samples' }
@@ -51,21 +54,44 @@ function logEntry(state: AppState, entry: Omit<ActivityEntry, 'id' | 'at'>): Act
   return [next, ...state.activity].slice(0, 80);
 }
 
+/**
+ * Stamp the owner-name snapshot on a document record.
+ *
+ * The archive must stay readable when a teacher row disappears (deleted here,
+ * or a backup restored on another device), so every write stores the current
+ * name next to the id.
+ */
+function withOwnerSnapshot(teachers: Teacher[], doc: DocumentItem): DocumentItem {
+  const current = doc.teacherId ? teachers.find((t) => t.id === doc.teacherId)?.name : undefined;
+  const snapshot = current ?? doc.teacherName?.trim();
+  return snapshot && snapshot !== doc.teacherName ? { ...doc, teacherName: snapshot } : doc;
+}
+
 function reducer(state: AppState, action: Action): AppState {
   switch (action.type) {
     case 'add-doc': {
-      const doc = action.doc;
+      const doc = withOwnerSnapshot(state.teachers, action.doc);
       return {
         ...state,
         docs: [doc, ...state.docs],
         activity: logEntry(state, { kind: 'add', message: `Menambahkan dokumen “${doc.title}”`, docId: doc.id }),
       };
     }
-    case 'add-docs': {
-      if (action.docs.length === 0) return state;
+    case 'restore-doc': {
+      const doc = withOwnerSnapshot(state.teachers, action.doc);
+      // Put the document back with its original timestamp so ordering is stable.
+      const rest = state.docs.filter((d) => d.id !== doc.id);
       return {
         ...state,
-        docs: [...action.docs, ...state.docs],
+        docs: [doc, ...rest].sort((a, b) => +new Date(b.updatedAt) - +new Date(a.updatedAt)),
+      };
+    }
+    case 'add-docs': {
+      if (action.docs.length === 0) return state;
+      const incoming = action.docs.map((d) => withOwnerSnapshot(state.teachers, d));
+      return {
+        ...state,
+        docs: [...incoming, ...state.docs],
         activity: logEntry(state, {
           kind: 'import',
           message: `Mengimpor ${action.docs.length} dokumen baru`,
@@ -76,7 +102,9 @@ function reducer(state: AppState, action: Action): AppState {
     case 'update-doc':
       return {
         ...state,
-        docs: state.docs.map((d) => (d.id === action.id ? { ...d, ...action.patch } : d)),
+        docs: state.docs.map((d) =>
+          d.id === action.id ? withOwnerSnapshot(state.teachers, { ...d, ...action.patch }) : d,
+        ),
       };
     case 'delete-doc': {
       const target = state.docs.find((d) => d.id === action.id);
@@ -137,8 +165,46 @@ function reducer(state: AppState, action: Action): AppState {
         ...state,
         teachers: state.teachers.map((t) => (t.id === action.id ? { ...t, ...action.patch } : t)),
       };
-    case 'remove-teacher':
-      return { ...state, teachers: state.teachers.filter((t) => t.id !== action.id) };
+    case 'remove-teacher': {
+      const teacher = state.teachers.find((t) => t.id === action.id);
+      if (!teacher) return state;
+      const names = new Map(state.teachers.map((t) => [t.id, t.name]));
+      const target = action.reassignTo && action.reassignTo !== action.id ? action.reassignTo : '';
+      const targetTeacher = target ? state.teachers.find((t) => t.id === target) : undefined;
+      const only = action.docIds ? new Set(action.docIds) : null;
+
+      const docs = state.docs.map((d) => {
+        if (d.teacherId !== action.id) return d;
+        if (only && !only.has(d.id)) return d;
+        if (targetTeacher) {
+          return { ...d, teacherId: targetTeacher.id, teacherName: targetTeacher.name };
+        }
+        return { ...d, teacherId: '', teacherName: ownerOf(d, names) };
+      });
+
+      const affected = docs.filter((d, i) => d.teacherId !== state.docs[i].teacherId).length;
+
+      return {
+        ...state,
+        teachers: state.teachers.filter((t) => t.id !== action.id),
+        docs,
+        activity: logEntry(state, {
+          kind: 'settings',
+          message: targetTeacher
+            ? `Memindahkan ${affected} dokumen dari “${teacher.name}” ke “${targetTeacher.name}”`
+            : `Menghapus guru “${teacher.name}”${affected ? ` beserta keterkaitan ${affected} dokumen` : ''}`,
+        }),
+      };
+    }
+    case 'restore-teacher': {
+      if (state.teachers.some((t) => t.id === action.teacher.id)) return state;
+      const back = new Map(action.docs.map((d) => [d.id, d.teacherId]));
+      return {
+        ...state,
+        teachers: [...state.teachers, action.teacher],
+        docs: state.docs.map((d) => (back.has(d.id) ? { ...d, teacherId: back.get(d.id) as string } : d)),
+      };
+    }
     case 'log':
       return { ...state, activity: logEntry(state, action.entry) };
     case 'clear-activity':
@@ -170,6 +236,7 @@ export interface StoreValue {
   actions: {
     addDoc: (doc: Omit<DocumentItem, 'id' | 'createdAt' | 'updatedAt' | 'views' | 'favorite' | 'pinned'> & Partial<DocumentItem>) => string;
     addDocs: (docs: DocumentItem[]) => void;
+    restoreDoc: (doc: DocumentItem) => void;
     updateDoc: (id: string, patch: Partial<DocumentItem>) => void;
     deleteDoc: (id: string) => void;
     toggleFavorite: (id: string) => void;
@@ -177,7 +244,8 @@ export interface StoreValue {
     registerView: (id: string) => void;
     setProgress: (id: string, progress: number) => void;
     addTeacher: (teacher: Omit<Teacher, 'id'>) => string;
-    removeTeacher: (id: string) => void;
+    removeTeacher: (id: string, opts?: { reassignTo?: string; docIds?: string[] }) => void;
+    restoreTeacher: (teacher: Teacher, docs: { id: string; teacherId: string }[]) => void;
     updateTeacher: (id: string, patch: Partial<Teacher>) => void;
     updateSettings: (patch: Partial<Settings>) => void;
     updateProfile: (patch: Partial<Profile>) => void;
@@ -238,6 +306,7 @@ export function StoreProvider({ children, initial }: { children: ReactNode; init
         return full.id;
       },
       addDocs: (docs) => dispatch({ type: 'add-docs', docs }),
+      restoreDoc: (doc) => dispatch({ type: 'restore-doc', doc }),
       updateDoc: (id, patch) => dispatch({ type: 'update-doc', id, patch }),
       deleteDoc: (id) => dispatch({ type: 'delete-doc', id }),
       toggleFavorite: (id) => dispatch({ type: 'toggle-favorite', id }),
@@ -249,7 +318,8 @@ export function StoreProvider({ children, initial }: { children: ReactNode; init
         dispatch({ type: 'add-teacher', teacher: { ...teacher, id } });
         return id;
       },
-      removeTeacher: (id) => dispatch({ type: 'remove-teacher', id }),
+      removeTeacher: (id, opts) => dispatch({ type: 'remove-teacher', id, ...opts }),
+      restoreTeacher: (teacher, docs) => dispatch({ type: 'restore-teacher', teacher, docs }),
       updateTeacher: (id, patch) => dispatch({ type: 'update-teacher', id, patch }),
       updateSettings: (patch) => dispatch({ type: 'update-settings', patch }),
       updateProfile: (patch) => dispatch({ type: 'update-profile', patch }),

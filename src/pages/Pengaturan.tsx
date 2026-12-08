@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Icon } from '../components/ui/Icon';
-import { ConfirmDialog } from '../components/ui/Modal';
+import { ConfirmDialog, Modal } from '../components/ui/Modal';
 import { useToast } from '../components/ui/Toast';
 import { useStore } from '../state/store';
 import { DEFAULT_PROFILE, defaultState, migrate, isAppState } from '../state/seed';
@@ -8,7 +8,10 @@ import { formatBytes } from '../lib/format';
 import { clearAll, usedBytes } from '../lib/storage';
 import { totalStoredBytes } from '../lib/blobStore';
 import { usePageMeta } from '../lib/hooks';
+import { parseHashQuery } from '../lib/router';
 import type { ReaderThemeKey } from '../lib/uiTypes';
+import { docsOwnedBy, NO_OWNER } from '../lib/owner';
+import type { Teacher } from '../lib/types';
 
 type Tab = 'profil' | 'tampilan' | 'guru' | 'data' | 'privasi';
 
@@ -17,12 +20,29 @@ export function Pengaturan({ navigate }: { navigate: (path: string) => void }) {
   const toast = useToast();
   usePageMeta('Pengaturan — ADM PKKS', 'Atur profil sekolah, tampilan baca, daftar guru, dan cadangan data arsip.');
 
-  const [tab, setTab] = useState<Tab>('profil');
+  const TABS: readonly Tab[] = ['profil', 'tampilan', 'guru', 'data', 'privasi'];
+  const initialTab = (): Tab => {
+    const wanted = parseHashQuery().tab;
+    return (TABS as readonly string[]).includes(wanted ?? '') ? (wanted as Tab) : 'profil';
+  };
+  const [tab, setTab] = useState<Tab>(initialTab);
   const [profile, setProfile] = useState({ ...DEFAULT_PROFILE, ...state.profile });
   const [teacherDraft, setTeacherDraft] = useState({ name: '', nip: '', subject: '', role: 'Guru' });
   const [resetOpen, setResetOpen] = useState(false);
   const [wipeOpen, setWipeOpen] = useState(false);
   const [storageUsed, setStorageUsed] = useState<number | null>(null);
+  const [teacherToDelete, setTeacherToDelete] = useState<Teacher | null>(null);
+  const [reassignTo, setReassignTo] = useState('');
+
+  const docCountByTeacher = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const doc of state.docs) {
+      if (!doc.teacherId) continue;
+      counts.set(doc.teacherId, (counts.get(doc.teacherId) ?? 0) + 1);
+    }
+    return counts;
+  }, [state.docs]);
+  const unownedCount = useMemo(() => state.docs.filter((d) => !d.teacherId).length, [state.docs]);
   const importRef = useRef<HTMLInputElement | null>(null);
 
   const refreshStorage = () => {
@@ -85,6 +105,9 @@ export function Pengaturan({ navigate }: { navigate: (path: string) => void }) {
             onClick={() => {
               setTab(value);
               if (value === 'data') refreshStorage();
+              // Keep the URL shareable: #/pengaturan?tab=guru
+              const next = `#/pengaturan?tab=${value}`;
+              if (window.location.hash !== next) window.history.replaceState(null, '', next);
             }}
           >
             <Icon name={icon} size={14} /> {label}
@@ -212,7 +235,7 @@ export function Pengaturan({ navigate }: { navigate: (path: string) => void }) {
               <strong>Tema antarmuka</strong>
               <p className="tiny">Warna aplikasi secara keseluruhan.</p>
             </div>
-            <div className="segmented segmented-sm">
+            <div className="segmented segmented-sm" role="group" aria-label="Tema antarmuka">
               {(
                 [
                   ['system', 'Ikuti sistem'],
@@ -342,6 +365,12 @@ export function Pengaturan({ navigate }: { navigate: (path: string) => void }) {
           </h2>
           <p className="tiny" style={{ marginBottom: 14 }}>
             Nama guru dipakai sebagai pemilik dokumen dan filter di arsip.
+            {unownedCount > 0 && (
+              <>
+                {' '}
+                <strong>{unownedCount} dokumen</strong> saat ini {NO_OWNER.toLowerCase()}.
+              </>
+            )}
           </p>
 
           <ul className="teacher-list">
@@ -361,19 +390,18 @@ export function Pengaturan({ navigate }: { navigate: (path: string) => void }) {
                   <small>
                     {t.role} · {t.subject} {t.nip ? `· NIP ${t.nip}` : ''}
                   </small>
+                  <small className="teacher-docs">
+                    {docCountByTeacher.get(t.id) ?? 0} dokumen
+                  </small>
                 </div>
                 <button
                   type="button"
                   className="icon-btn btn-sm"
                   aria-label={`Hapus ${t.name}`}
+                  title={`Hapus ${t.name}`}
                   onClick={() => {
-                    const used = state.docs.filter((d) => d.teacherId === t.id).length;
-                    if (used > 0) {
-                      toast.error(`Tidak dapat menghapus: ${used} dokumen masih terkait guru ini.`);
-                      return;
-                    }
-                    actions.removeTeacher(t.id);
-                    toast.success('Guru dihapus dari daftar.');
+                    setReassignTo('');
+                    setTeacherToDelete(t);
                   }}
                 >
                   <Icon name="trash" size={14} />
@@ -447,6 +475,81 @@ export function Pengaturan({ navigate }: { navigate: (path: string) => void }) {
           </button>
         </section>
       )}
+
+      <Modal
+        open={Boolean(teacherToDelete)}
+        title={`Hapus ${teacherToDelete?.name ?? 'guru'}?`}
+        description="Guru akan dihapus dari daftar. Dokumen yang dimilikinya tetap tersimpan di arsip."
+        onClose={() => setTeacherToDelete(null)}
+        footer={
+          <>
+            <button type="button" className="btn" onClick={() => setTeacherToDelete(null)}>
+              Batal
+            </button>
+            <button
+              type="button"
+              className="btn btn-danger"
+              onClick={() => {
+                const teacher = teacherToDelete;
+                if (!teacher) return;
+                const owned = docsOwnedBy(state.docs, teacher.id).map((d) => ({ id: d.id, teacherId: d.teacherId }));
+                actions.removeTeacher(teacher.id, reassignTo ? { reassignTo } : undefined);
+                setTeacherToDelete(null);
+                toast.success(
+                  owned.length > 0
+                    ? `${owned.length} dokumen dipindahkan/dilepas dari ${teacher.name}.`
+                    : 'Guru dihapus dari daftar.',
+                  {
+                    label: 'Urungkan',
+                    onClick: () => {
+                      actions.restoreTeacher(teacher, owned);
+                      toast.toast('Guru dan keterkaitan dokumen dipulihkan.');
+                    },
+                  },
+                );
+              }}
+            >
+              <Icon name="trash" size={15} /> Hapus guru
+            </button>
+          </>
+        }
+      >
+        {(() => {
+          const owned = teacherToDelete ? docsOwnedBy(state.docs, teacherToDelete.id) : [];
+          if (owned.length === 0) {
+            return (
+              <p className="lede" style={{ fontSize: 14 }}>
+                Guru ini belum memiliki dokumen. Penghapusan tidak memengaruhi arsip.
+              </p>
+            );
+          }
+          const others = state.teachers.filter((t) => t.id !== teacherToDelete?.id);
+          return (
+            <>
+              <p className="lede" style={{ fontSize: 14 }}>
+                <strong>{owned.length} dokumen</strong> masih tercatat milik guru ini. Pilih apa yang terjadi pada
+                dokumen tersebut:
+              </p>
+              <label className="field" style={{ marginTop: 12 }}>
+                <span className="label">Pindahkan dokumen ke</span>
+                <select className="select" value={reassignTo} onChange={(e) => setReassignTo(e.target.value)}>
+                  <option value="">Biarkan tanpa pemilik (nama guru tetap tampil)</option>
+                  {others.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                    </option>
+                  ))}
+                </select>
+                <span className="hint">
+                  {reassignTo
+                    ? 'Semua dokumen guru ini akan menjadi milik guru yang dipilih.'
+                    : 'Nama guru tetap tersimpan sebagai keterangan pemilik dokumen.'}
+                </span>
+              </label>
+            </>
+          );
+        })()}
+      </Modal>
 
       {tab === 'data' && (
         <section className="panel">

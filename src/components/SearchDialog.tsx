@@ -3,6 +3,7 @@ import { Modal } from './ui/Modal';
 import { Icon } from './ui/Icon';
 import { useStore } from '../state/store';
 import { CATEGORY_META } from '../lib/types';
+import { ownerOf, teacherNameMap } from '../lib/owner';
 
 const RECENT_KEY_HINT = 'Coba: “observasi”, “SKP”, “refleksi”, atau nama guru';
 
@@ -30,10 +31,7 @@ export function SearchDialog({
     }
   }, [open]);
 
-  const teacherName = useMemo(() => {
-    const map = new Map(state.teachers.map((t) => [t.id, t.name]));
-    return map;
-  }, [state.teachers]);
+  const teacherName = useMemo(() => teacherNameMap(state.teachers), [state.teachers]);
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -48,7 +46,7 @@ export function SearchDialog({
           doc.periode,
           doc.fileName ?? '',
           doc.tags.join(' '),
-          teacherName.get(doc.teacherId) ?? '',
+          ownerOf(doc, teacherName),
         ]
           .join(' ')
           .toLowerCase();
@@ -139,7 +137,7 @@ export function SearchDialog({
             <span style={{ minWidth: 0, flex: 1 }}>
               <span className="search-result-title">{doc.title}</span>
               <span className="search-result-sub">
-                {doc.category} · {teacherName.get(doc.teacherId) ?? 'Kepala Sekolah'}
+                {doc.category} · {ownerOf(doc, teacherName)}
               </span>
             </span>
             <Icon name="arrowRight" size={15} />

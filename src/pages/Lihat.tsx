@@ -10,6 +10,7 @@ import { objectUrlFor } from '../lib/blobStore';
 import { qrDataUrl } from '../lib/qr';
 import { absoluteUrl } from '../lib/router';
 import { useCopy, usePageMeta, useScrollLock } from '../lib/hooks';
+import { ownerOf, teacherNameMap } from '../lib/owner';
 
 type ReaderTheme = 'kertas' | 'terang' | 'gelap' | 'senja';
 
@@ -30,7 +31,8 @@ export function Lihat({ docId, navigate, onOpenDoc }: Props) {
   const { state, actions } = useStore();
   const toast = useToast();
   const doc = state.docs.find((d) => d.id === docId) ?? null;
-  const teacher = state.teachers.find((t) => t.id === doc?.teacherId);
+  const names = useMemo(() => teacherNameMap(state.teachers), [state.teachers]);
+  const ownerName = doc ? ownerOf(doc, names) : '';
 
   const [mode, setMode] = useState<'buku' | 'teks' | 'pratinjau'>('buku');
   const [page, setPage] = useState(1);
@@ -275,7 +277,7 @@ export function Lihat({ docId, navigate, onOpenDoc }: Props) {
               </span>
               <h1 className="reader-title">{doc.title}</h1>
               <p className="reader-sub">
-                {teacher?.name ?? 'Kepala Sekolah'} · {doc.periode}
+                {ownerName} · {doc.periode}
                 {doc.kind === 'pdf' && total > 0 && <> · {total} halaman</>}
               </p>
             </div>
@@ -581,7 +583,7 @@ export function Lihat({ docId, navigate, onOpenDoc }: Props) {
               </div>
               <div>
                 <dt>Pemilik</dt>
-                <dd>{teacher?.name ?? 'Kepala Sekolah'}</dd>
+                <dd>{ownerName}</dd>
               </div>
               <div>
                 <dt>Periode</dt>
