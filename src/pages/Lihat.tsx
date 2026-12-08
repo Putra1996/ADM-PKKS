@@ -59,7 +59,6 @@ export function Lihat({ docId, navigate, onOpenDoc }: Props) {
   // Register the view once per document open.
   useEffect(() => {
     if (doc) actions.registerView(doc.id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [docId]);
 
   // Restore saved reading position.
@@ -69,7 +68,6 @@ export function Lihat({ docId, navigate, onOpenDoc }: Props) {
     setPage(saved && saved > 0 ? saved : 1);
     setReaderTheme(state.settings.readerTheme);
     setSpread(state.settings.pageMode === 'spread');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [docId]);
 
   // Resolve locally uploaded files to an object URL.

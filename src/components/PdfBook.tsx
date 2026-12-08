@@ -140,7 +140,6 @@ export function PdfBook({
       docRef.current = null;
       cacheRef.current.clear();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [src, reloadKey]);
 
   const renderPage = useCallback(

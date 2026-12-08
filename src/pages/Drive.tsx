@@ -53,7 +53,6 @@ export function Drive({ navigate, onOpenDoc }: { navigate: (path: string) => voi
     if (step === 'jelajah' && state.drive.folderId === customFolderId && customFolderId) {
       void loadFiles();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, customFolderId, token]);
 
   const saveConfig = () => {

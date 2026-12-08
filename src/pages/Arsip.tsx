@@ -41,7 +41,6 @@ export function Arsip({ navigate, onOpenDoc, initialQuery, initialCategory, auto
     if (initialCategory) setCategory(initialCategory as Category);
     if (autoOpenForm) setFormOpen(true);
     if (initialQuery || initialCategory || autoOpenForm) onConsumeParams();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialQuery, initialCategory, autoOpenForm]);
 
   const teacherName = useMemo(() => new Map(state.teachers.map((t) => [t.id, t.name])), [state.teachers]);

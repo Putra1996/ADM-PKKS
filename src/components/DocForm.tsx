@@ -72,7 +72,6 @@ export function DocForm({ open, initial, onClose, onSaved }: Props) {
       setNoteContent('');
       setMode('drive');
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, initial]);
 
   const validate = (): boolean => {
