@@ -1,0 +1,42 @@
+# dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# build output
+dist/
+dist-ssr/
+*.local
+
+# logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# editor / OS
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+
+# test & tooling caches
+coverage/
+.vite/
+.vitest/
+playwright-report/
+test-results/
+
+# env
+.env
+.env.*
+!.env.example
+
+# local tooling artifacts
+*.whl
+*.tsbuildinfo
