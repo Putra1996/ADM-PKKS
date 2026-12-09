@@ -24,7 +24,7 @@ function jsonResponse(body: unknown, status = 200) {
 
 const SCHOOL_STATE = {
   ...defaultState(),
-  profile: { ...defaultState().profile, schoolName: 'SMP Negeri 2 Cilacap' },
+  profile: { ...defaultState().profile, schoolName: 'SD Negeri Klumprit 04' },
   docs: defaultState().docs.map((d, i) => (i === 0 ? { ...d, title: 'SKP Sekolah Contoh' } : d)),
 };
 
@@ -64,7 +64,7 @@ describe('fetchCloudArchive', () => {
       { fetchImpl: fetchImpl as unknown as typeof fetch },
     );
     expect(fetchImpl).toHaveBeenCalledWith('https://contoh.sch.id/arsip', expect.objectContaining({}));
-    expect(snap.state.profile.schoolName).toBe('SMP Negeri 2 Cilacap');
+    expect(snap.state.profile.schoolName).toBe('SD Negeri Klumprit 04');
     expect(snap.state.docs[0].title).toBe('SKP Sekolah Contoh');
     expect(snap.savedAt).toBe('2026-12-01T00:00:00.000Z');
   });
@@ -163,7 +163,7 @@ describe('pushCloudArchive', () => {
     expect(url).toContain('/upload/drive/v3/files/');
     expect(init?.method).toBe('PATCH');
     expect((init?.headers as Record<string, string>).Authorization).toBe('Bearer ya29.token');
-    expect(JSON.parse(String(init?.body)).state.profile.schoolName).toBe('SMP Negeri 2 Cilacap');
+    expect(JSON.parse(String(init?.body)).state.profile.schoolName).toBe('SD Negeri Klumprit 04');
     expect(snap.savedAt).toMatch(/^\d{4}-/);
   });
 
@@ -183,9 +183,9 @@ describe('Snapshots & boot state', () => {
   it('menyimpan salinan arsip bersama dan memakainya saat aplikasi dibuka', () => {
     expect(cachedSnapshot()).toBeNull();
     cacheSnapshot({ state: SCHOOL_STATE, savedAt: '2026-12-01T00:00:00.000Z' });
-    expect(cachedSnapshot()?.state.profile.schoolName).toBe('SMP Negeri 2 Cilacap');
+    expect(cachedSnapshot()?.state.profile.schoolName).toBe('SD Negeri Klumprit 04');
     // A fresh load (e.g. a supervisor opening the link) uses the shared copy.
-    expect(loadState().profile.schoolName).toBe('SMP Negeri 2 Cilacap');
+    expect(loadState().profile.schoolName).toBe('SD Negeri Klumprit 04');
     expect(loadState().docs[0].title).toBe('SKP Sekolah Contoh');
   });
 
@@ -318,7 +318,7 @@ describe('Dua penyimpanan sekaligus', () => {
       { fetchImpl: fetchImpl as unknown as typeof fetch },
     );
     expect(snap.from.provider).toBe('generic');
-    expect(snap.state.profile.schoolName).toBe('SMP Negeri 2 Cilacap');
+    expect(snap.state.profile.schoolName).toBe('SD Negeri Klumprit 04');
   });
 
   it('fetchFromAnyStore melempar kesalahan pertama bila semuanya gagal', async () => {

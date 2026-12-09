@@ -13,20 +13,37 @@ import { identityOf, mergeIdentity, type Identity } from './identity';
 
 export const STATE_VERSION = 3;
 
+const day = 24 * 60 * 60 * 1000;
+const now = Date.now();
+const iso = (msAgo: number) => new Date(now - msAgo).toISOString();
+
+/**
+ * Pendidik & tenaga kependidikan SD Negeri Klumprit 04 (NPSN 20301194).
+ *
+ * Nama diambil dari daftar PTK Dapodik sekolah. NIP/NUPTK belum diisi karena
+ * data resmi tidak dipublikasikan — lengkapi di Pengaturan → Guru.
+ */
 export const TEACHERS: Teacher[] = [
-  { id: 't-bambang', name: 'Drs. Bambang Prasetyo, M.Pd.', nip: '19680412 199403 1 004', subject: 'Matematika', role: 'Kepala Sekolah', email: 'bambang.prasetyo@smpn2cilacap.sch.id' },
-  { id: 't-rina', name: 'Rina Kusumawardani, S.Pd.', nip: '19850422 201001 2 011', subject: 'IPA', role: 'Guru Ahli Pertama', email: 'rina.k@smpn2cilacap.sch.id' },
-  { id: 't-sri', name: 'Sri Wahyuni, S.Pd.', nip: '19710505 199603 2 008', subject: 'Bahasa Indonesia', role: 'Guru Madya', email: 'sri.w@smpn2cilacap.sch.id' },
-  { id: 't-hadi', name: 'Hadi Saputra, S.Kom.', nip: '19900115 201903 1 007', subject: 'Informatika', role: 'Guru Ahli Muda', email: 'hadi.s@smpn2cilacap.sch.id' },
+  { id: 't-aswadi', name: 'Aswadi', nip: '', subject: 'Kepala Sekolah', role: 'Kepala Sekolah' },
+  { id: 't-nanik', name: 'Nanik Haryanti', nip: '', subject: 'Guru Kelas', role: 'Guru Kelas' },
+  { id: 't-yuli', name: 'Yuli Astuti', nip: '', subject: 'Guru Kelas', role: 'Guru Kelas' },
+  { id: 't-munawaroh', name: 'Siti Munawaroh', nip: '', subject: 'Guru Kelas', role: 'Guru Kelas' },
+  { id: 't-azizah', name: 'Siti Nur Azizah', nip: '', subject: 'Guru Kelas', role: 'Guru Kelas' },
+  { id: 't-julaihah', name: 'Siti Julaihah', nip: '', subject: 'Guru Kelas', role: 'Guru Kelas' },
+  { id: 't-sarikun', name: 'Sarikun', nip: '', subject: 'Guru Penjasorkes', role: 'Guru Mata Pelajaran' },
+  { id: 't-pura', name: 'Pura Hutama Putra', nip: '', subject: 'Guru Kelas', role: 'Guru Kelas' },
+  { id: 't-meliana', name: 'Meliana Lu`lu`atun Dewi', nip: '', subject: 'Guru Kelas', role: 'Guru Kelas' },
 ];
 
 export const DEFAULT_PROFILE: Profile = {
-  schoolName: 'SMP Negeri 2 Cilacap',
-  npsn: '20301234',
-  kepalaSekolah: 'Drs. Bambang Prasetyo, M.Pd.',
-  pengawas: 'Dra. Sri Wahyuni, M.Pd.',
-  tahunAjaran: '2025/2026',
-  kota: 'Cilacap',
+  // Identitas sesuai Dapodik (referensi.data.kemendikdasmen.go.id, NPSN 20301194).
+  schoolName: 'SD Negeri Klumprit 04',
+  npsn: '20301194',
+  kepalaSekolah: 'Aswadi',
+  // Nama pengawas belum tercatat di data referensi publik.
+  pengawas: '',
+  tahunAjaran: '2026/2027',
+  kota: 'Kabupaten Cilacap',
 };
 
 export const DEFAULT_DRIVE: DriveConfig = {
@@ -45,10 +62,12 @@ export const DEFAULT_SETTINGS: Settings = {
   publicBaseUrl: '',
 };
 
-const day = 24 * 60 * 60 * 1000;
-const now = Date.now();
-const iso = (msAgo: number) => new Date(now - msAgo).toISOString();
-
+/**
+ * Arsip contoh milik SD Negeri Klumprit 04.
+ *
+ * Semua dokumen di sini memakai guru sekolah ini (lihat TEACHERS) dan contoh
+ * isi generik — tidak ada lagi data sekolah lain.
+ */
 export function sampleDocs(): DocumentItem[] {
   const base: Omit<DocumentItem, 'id' | 'createdAt' | 'updatedAt'> = {
     title: '',
@@ -56,7 +75,7 @@ export function sampleDocs(): DocumentItem[] {
     kind: 'pdf',
     description: '',
     tags: [],
-    teacherId: 't-bambang',
+    teacherId: 't-aswadi',
     periode: PERIODE_OPTIONS[0],
     source: 'sample',
     favorite: false,
@@ -71,7 +90,7 @@ export function sampleDocs(): DocumentItem[] {
       description:
         'Dokumen Sasaran Kinerja Pegawai tahun 2026 berisi lima rencana hasil kerja, indikator, target, dan fokus perilaku kerja kolaboratif.',
       tags: ['SKP', 'RHK', 'perencanaan', '2026'],
-      teacherId: 't-bambang',
+      teacherId: 't-aswadi',
       url: '/sample/skp-2026-rencana-hasil-kerja.pdf',
       fileName: 'skp-2026-rencana-hasil-kerja.pdf',
       mimeType: 'application/pdf',
@@ -91,7 +110,7 @@ export function sampleDocs(): DocumentItem[] {
       description:
         'Panduan delapan sub indikator praktik kinerja, rubrik empat tingkat, alur observasi, dan contoh lembar catatan observasi.',
       tags: ['observasi', 'rubrik', 'praktik kinerja'],
-      teacherId: 't-rina',
+      teacherId: 't-nanik',
       url: '/sample/panduan-observasi-kelas-dan-rubrik.pdf',
       fileName: 'panduan-observasi-kelas-dan-rubrik.pdf',
       mimeType: 'application/pdf',
@@ -109,7 +128,7 @@ export function sampleDocs(): DocumentItem[] {
       description:
         'Refleksi hasil belajar pelatihan kepemimpinan pembelajaran: kegiatan, pembelajaran yang diperoleh, dan dampaknya di sekolah.',
       tags: ['refleksi', 'diklat', 'kepemimpinan'],
-      teacherId: 't-bambang',
+      teacherId: 't-aswadi',
       url: '/sample/refleksi-pengembangan-kompetensi.pdf',
       fileName: 'refleksi-pengembangan-kompetensi.pdf',
       mimeType: 'application/pdf',
@@ -127,13 +146,15 @@ export function sampleDocs(): DocumentItem[] {
       description:
         'Rekap kehadiran guru harian beserta catatan izin dan tugas luar. Dokumen akuntabilitas yang diminta saat pengelolaan kinerja.',
       tags: ['kehadiran', 'akuntabilitas'],
-      teacherId: 't-sri',
+      teacherId: 't-yuli',
       periode: PERIODE_OPTIONS[1],
       content:
         'REKAP KEHADIRAN GURU — JANUARI 2026\n\n' +
-        'Jumlah guru: 32 orang\nHadir penuh: 29 orang (90,6%)\nIzin: 2 orang\nTugas luar: 1 orang\n\n' +
-        'Catatan:\n1. Izin sakit dilengkapi surat keterangan dokter.\n2. Tugas luar untuk pendampingan lomba OSN kabupaten.\n' +
-        '3. Rekap diverifikasi setiap akhir bulan oleh wakil kepala sekolah bidang kesiswaan.\n\n' +
+        'SD Negeri Klumprit 04 — NPSN 20301194\n' +
+        'Jumlah guru: 9 orang (1 kepala sekolah, 8 guru)\nHadir penuh: 8 orang (88,9%)\n' +
+        'Izin: 1 orang\nTugas luar: 0 orang\n\n' +
+        'Catatan:\n1. Izin sakit dilengkapi surat keterangan dokter.\n' +
+        '2. Rekap diverifikasi setiap akhir bulan oleh kepala sekolah.\n\n' +
         'Dokumen ini merupakan dokumen akuntabilitas yang tersedia di satuan pendidikan dan tidak perlu dibuat '
         + 'khusus untuk penilaian kinerja.',
       views: 12,
@@ -147,7 +168,7 @@ export function sampleDocs(): DocumentItem[] {
       description:
         'Kumpulan dokumentasi kegiatan kolaborasi lintas mapel dan umpan balik pimpinan sebagai bukti perilaku kerja.',
       tags: ['berakhlak', 'kolaboratif', 'bukti'],
-      teacherId: 't-hadi',
+      teacherId: 't-sarikun',
       url: '/sample/sertifikat-komunitas-belajar.svg',
       fileName: 'bukti-berakhlak.svg',
       mimeType: 'image/svg+xml',
@@ -163,7 +184,7 @@ export function sampleDocs(): DocumentItem[] {
       description:
         'Tautan folder Google Drive berisi kurikulum satuan pendidikan, laporan semester, dan dokumen pendukung lain.',
       tags: ['drive', 'folder', 'kurikulum'],
-      teacherId: 't-bambang',
+      teacherId: 't-aswadi',
       source: 'url',
       url: 'https://drive.google.com/drive/folders/1AdmPkksContohFolderDokumen',
       views: 24,
@@ -179,13 +200,8 @@ export function sampleDocs(): DocumentItem[] {
   })) as DocumentItem[];
 }
 
-export function seedActivity(docs: DocumentItem[]): ActivityEntry[] {
-  return [
-    { id: 'a1', at: iso(2 * 60 * 60 * 1000), kind: 'read', message: 'Membuka “Panduan Observasi Kelas & Rubrik Praktik Kinerja”', docId: docs[1]?.id },
-    { id: 'a2', at: iso(6 * 60 * 60 * 1000), kind: 'qr', message: 'Akses cepat lewat kode QR pada papan pengumuman sekolah' },
-    { id: 'a3', at: iso(1 * day), kind: 'add', message: 'Menambahkan dokumen “Refleksi Pengembangan Kompetensi Semester 1”', docId: docs[2]?.id },
-    { id: 'a4', at: iso(2 * day), kind: 'settings', message: 'Memperbarui profil satuan pendidikan' },
-  ];
+export function seedActivity(_docs: DocumentItem[]): ActivityEntry[] {
+  return [];
 }
 
 export function defaultState(): AppState {

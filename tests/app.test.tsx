@@ -159,7 +159,7 @@ describe('Reader', () => {
     renderApp('#/lihat/sample-4');
     await screen.findByRole('heading', { name: /Rangkuman Kehadiran Guru/i });
     await user.click(screen.getByRole('tab', { name: /Teks/i }));
-    expect(await screen.findByText(/Hadir penuh: 29 orang/)).toBeInTheDocument();
+    expect(await screen.findByText(/Hadir penuh: 8 orang/)).toBeInTheDocument();
   });
 
   it('favorites and pins a document with accessible toggle state', async () => {
@@ -180,7 +180,7 @@ describe('QR page', () => {
     await waitFor(() => expect(screen.getByAltText(/Kode QR untuk/i)).toBeInTheDocument());
     // The link now also carries the school identity so a scan lands configured.
     const link = screen.getByText(/#\/\?sekolah=/);
-    expect(link.textContent).toContain('sekolah=SMP+Negeri+2+Cilacap');
+    expect(link.textContent).toContain('sekolah=SD+Negeri+Klumprit+04');
   });
 
   it('switches QR target to a document', async () => {
@@ -222,7 +222,7 @@ describe('Settings', () => {
     await screen.findByRole('heading', { name: /Atur arsip Anda/i });
     const input = screen.getByLabelText(/Nama sekolah/i);
     await user.clear(input);
-    await user.type(input, 'SMP Negeri 1 Cilacap');
+    await user.type(input, 'SD Negeri Klumprit 04 Nusawungu');
     await user.click(screen.getByRole('button', { name: /Simpan profil/i }));
     expect(await screen.findByText(/Profil sekolah diperbarui/i)).toBeInTheDocument();
   });
@@ -247,12 +247,12 @@ describe('Settings', () => {
     await user.click(screen.getByRole('button', { name: /Tambah guru/i }));
     expect(await screen.findByText('Test Guru, S.Pd.')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /Hapus Drs. Bambang Prasetyo/i }));
+    await user.click(screen.getByRole('button', { name: /Hapus Aswadi/i }));
     const dialog = await screen.findByRole('dialog');
     expect(dialog.textContent).toMatch(/dokumen/);
     await user.click(within(dialog).getByRole('button', { name: /Hapus guru/i }));
     await waitFor(() =>
-      expect(screen.queryByRole('button', { name: /Hapus Drs. Bambang Prasetyo/i })).not.toBeInTheDocument(),
+      expect(screen.queryByRole('button', { name: /Hapus Aswadi/i })).not.toBeInTheDocument(),
     );
   });
 

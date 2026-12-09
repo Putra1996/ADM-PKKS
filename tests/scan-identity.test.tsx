@@ -12,7 +12,9 @@ vi.mock('../src/components/PdfBook', () => ({
   PdfBook: ({ page }: { page: number }) => <div data-testid="pdf-stub">Halaman {page}</div>,
 }));
 
-const SCHOOL = 'SMP Negeri 2 Cilacap';
+const SCHOOL = 'SD Negeri Klumprit 04';
+const KEPSEK = 'Aswadi';
+const TAHUN = '2026/2027';
 
 function blank() {
   // A brand-new device: default profile with no school name at all.
@@ -62,8 +64,8 @@ describe('Identitas lewat kode QR', () => {
   });
 
   it('membaca identitas dari tautan hasil pindai', () => {
-    const parsed = identityFromQuery({ sekolah: SCHOOL, kepsek: 'Drs. Bambang', tahun: '2025/2026' });
-    expect(parsed).toEqual({ schoolName: SCHOOL, kepalaSekolah: 'Drs. Bambang', tahunAjaran: '2025/2026' });
+    const parsed = identityFromQuery({ sekolah: SCHOOL, kepsek: KEPSEK, tahun: TAHUN });
+    expect(parsed).toEqual({ schoolName: SCHOOL, kepalaSekolah: KEPSEK, tahunAjaran: TAHUN });
     const next = applyIdentity(blank(), parsed);
     expect(next.profile.schoolName).toBe(SCHOOL);
     expect(next.onboarded).toBe(true);

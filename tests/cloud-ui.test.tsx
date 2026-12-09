@@ -12,7 +12,7 @@ vi.mock('../src/components/PdfBook', () => ({ PdfBook: () => <div data-testid="p
 
 const SCHOOL_STATE = {
   ...defaultState(),
-  profile: { ...defaultState().profile, schoolName: 'SMP Negeri 2 Cilacap', tahunAjaran: '2025/2026' },
+  profile: { ...defaultState().profile, schoolName: 'SD Negeri Klumprit 04', tahunAjaran: '2026/2027' },
   docs: defaultState().docs.map((d, i) =>
     i === 0 ? { ...d, id: 'skp-sekolah', title: 'SKP Kepala Sekolah 2026' } : d,
   ),

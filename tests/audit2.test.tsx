@@ -247,9 +247,9 @@ describe('Pencarian global', () => {
     mount('#/');
     await user.keyboard('/');
     const input = await screen.findByLabelText(/Kata kunci pencarian/i);
-    await user.type(input, 'Rina');
+    await user.type(input, 'Nanik');
     const option = (await screen.findAllByRole('option'))[0];
-    expect(option.textContent).toMatch(/Rina Kusumawardani/);
+    expect(option.textContent).toMatch(/Nanik Haryanti/);
     await user.click(option);
     expect(await screen.findByRole('heading', { name: /Panduan Observasi/i })).toBeInTheDocument();
   });

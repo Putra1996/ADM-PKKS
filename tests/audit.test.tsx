@@ -99,7 +99,7 @@ describe('Page audit', () => {
       await waitFor(() => expect(document.querySelector('main')).toBeTruthy());
       const title = document.title;
       titles.push(title);
-      expect(title.match(/SMP Negeri 2 Cilacap/g)?.length ?? 0).toBeLessThanOrEqual(1);
+      expect(title.match(/SD Negeri Klumprit 04/g)?.length ?? 0).toBeLessThanOrEqual(1);
       document.body.innerHTML = '';
       window.history.replaceState(null, '', '/');
     }
