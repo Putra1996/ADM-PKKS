@@ -6,7 +6,6 @@ import {
   CloudError,
   type CloudConfig,
   EMPTY_CLOUD,
-  fetchFromAnyStore,
   loadCloudConfig,
   loadSyncToken,
   pushToAllStores,
@@ -19,6 +18,7 @@ import { readJson, STORAGE_KEYS } from '../lib/storage';
 import { isAppState, migrate } from './seed';
 import {
   builtinActive,
+  mirrorBuiltin,
   probeBuiltin,
   pullShared,
   pushShared,
@@ -160,7 +160,15 @@ async function pull(opts: { silent?: boolean } = {}): Promise<AppState | null> {
   inFlight = true;
   if (!opts.silent) update({ status: 'loading' });
   try {
-    const snapshot = hasStore ? await fetchFromAnyStore(current) : await pullShared();
+    let snapshot: Awaited<ReturnType<typeof pullShared>> = null;
+    try {
+      snapshot = await pullShared();
+    } catch (err) {
+      // Drive/database admin gagal (token kedaluwarsa, berkas privat): pakai
+      // salinan arsip online bawaan supaya perangkat ini tidak kosong.
+      snapshot = await pullShared(true);
+      if (!snapshot) throw err;
+    }
     if (!snapshot) throw new CloudError('Belum ada arsip online yang bisa dibaca.', 'not-found');
     cacheSnapshot(snapshot);
     const at = snapshot.savedAt || new Date().toISOString();
@@ -199,6 +207,8 @@ async function push(next: AppState): Promise<boolean> {
   update({ status: 'saving' });
   try {
     const result = await pushToAllStores(current, next, loadSyncToken());
+    // Salinan kedua di arsip online situs: HP pengawas tidak punya token Drive.
+    void mirrorBuiltin(next);
     cacheSnapshot({ state: next, savedAt: result.savedAt });
     setSyncOrigin({ kind: 'cloud', at: result.savedAt });
     const partial =

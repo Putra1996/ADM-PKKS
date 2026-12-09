@@ -227,6 +227,18 @@ export async function pushShared(state: AppState): Promise<boolean> {
   return ok;
 }
 
+/**
+ * Cermin tambahan: bila admin memakai Drive/database sendiri, arsip tetap
+ * ditulis ke arsip online bawaan (best-effort). Tujuannya agar HP pengawas —
+ * yang tidak punya token Drive — tetap membaca data terbaru dari situs.
+ */
+export async function mirrorBuiltin(state: AppState): Promise<boolean> {
+  if (dismissed()) return false;
+  if (!statusCache) await probeBuiltin();
+  if (!statusCache?.ready) return false;
+  return writeBuiltin(state);
+}
+
 export const BUILTIN_STORAGE_KEYS: StoreConfig = { provider: 'generic', location: BUILTIN_PATH };
 
 export const builtinStorageKey = STORAGE_KEYS.sync;
