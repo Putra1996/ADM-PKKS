@@ -37,7 +37,7 @@ class Doc(BaseDocTemplate):
     def __init__(self, path, title, subtitle, **kw):
         super().__init__(path, pagesize=A4, leftMargin=20*mm, rightMargin=18*mm,
                          topMargin=26*mm, bottomMargin=20*mm, title=title,
-                         author='SMP Negeri 2 Cilacap', subject=subtitle, **kw)
+                         author='SD Negeri Klumprit 04 Nusawungu', subject=subtitle, **kw)
         self.doc_title = title
         self.doc_subtitle = subtitle
         frame = Frame(self.leftMargin, self.bottomMargin, self.width, self.height, id='body')
@@ -52,7 +52,7 @@ class Doc(BaseDocTemplate):
         canvas.setFont('Helvetica-Bold', 8.5)
         canvas.drawString(20*mm, h - 9*mm, 'ADM PKKS  •  ARSIP DIGITAL KEPALA SEKOLAH')
         canvas.setFont('Helvetica', 8.5)
-        canvas.drawRightString(w - 18*mm, h - 9*mm, 'SMP NEGERI 2 CILACAP')
+        canvas.drawRightString(w - 18*mm, h - 9*mm, 'SD NEGERI KLUMPRIT 04')
         canvas.setStrokeColor(colors.HexColor('#dfe9e6'))
         canvas.setLineWidth(0.6)
         canvas.line(20*mm, 16*mm, w - 18*mm, 16*mm)
@@ -99,14 +99,14 @@ def skp():
     s = []
     s += [Paragraph('DOKUMEN PERENCANAAN KINERJA', S['eyebrow']),
           Paragraph('Sasaran Kinerja Pegawai (SKP) Kepala Sekolah Tahun 2026', S['h1']),
-          Paragraph('SMP Negeri 2 Cilacap • NPSN 20301234 • Kabupaten Cilacap, Jawa Tengah', S['small']),
+          Paragraph('SD Negeri Klumprit 04 • NPSN 20301194 • Kec. Nusawungu, Kabupaten Cilacap, Jawa Tengah', S['small']),
           Spacer(1, 10)]
     s += [Paragraph('A. Identitas Pegawai', S['h2'])]
     s += [table([
         [Paragraph('Nama', S['cellb']), Paragraph('Drs. Bambang Prasetyo, M.Pd.', S['cell'])],
         [Paragraph('NIP', S['cellb']), Paragraph('19680412 199403 1 004', S['cell'])],
         [Paragraph('Jabatan', S['cellb']), Paragraph('Kepala Sekolah / Guru Madya', S['cell'])],
-        [Paragraph('Unit Kerja', S['cellb']), Paragraph('SMP Negeri 2 Cilacap', S['cell'])],
+        [Paragraph('Unit Kerja', S['cellb']), Paragraph('SD Negeri Klumprit 04', S['cell'])],
         [Paragraph('Pejabat Penilai', S['cellb']), Paragraph('Dra. Sri Wahyuni, M.Pd. (Pengawas Sekolah)', S['cell'])],
     ], [45*mm, 123*mm], header=False)]
     s += [Spacer(1, 8), Paragraph('B. Rencana Hasil Kerja (RHK)', S['h2'])]
@@ -250,7 +250,7 @@ def refleksi():
     s += [table([
         [Paragraph('Nama Kegiatan', S['cellb']), Paragraph('Penyelenggara', S['cellb']), Paragraph('Durasi', S['cellb']), Paragraph('Poin', S['cellb'])],
         [Paragraph('Kepemimpinan Pembelajaran yang Berpihak pada Murid', S['cell']), Paragraph('BBPMP Jawa Tengah', S['cell']), Paragraph('32 JP', S['cell']), Paragraph('32', S['cell'])],
-        [Paragraph('Komunitas Belajar Sekolah: Siklus Inkuiri', S['cell']), Paragraph('Komunitas Belajar SMPN 2 Cilacap', S['cell']), Paragraph('16 JP', S['cell']), Paragraph('16', S['cell'])],
+        [Paragraph('Komunitas Belajar Sekolah: Siklus Inkuiri', S['cell']), Paragraph('Komunitas Belajar SDN Klumprit 04', S['cell']), Paragraph('16 JP', S['cell']), Paragraph('16', S['cell'])],
         [Paragraph('Webinar Asesmen Formatif', S['cell']), Paragraph('Platform Merdeka Mengajar', S['cell']), Paragraph('8 JP', S['cell']), Paragraph('8', S['cell'])],
     ], [72*mm, 53*mm, 22*mm, 21*mm])]
     s += [Spacer(1, 8), Paragraph('2. Pembelajaran yang Diperoleh', S['h2'])]

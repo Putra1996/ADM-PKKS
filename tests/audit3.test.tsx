@@ -114,7 +114,7 @@ describe('Google Drive', () => {
     expect(imported.url).toBe('https://drive.google.com/file/d/drv-pdf-1/preview');
     expect(imported.category).toBe('Dokumen Akuntabilitas');
     expect(imported.kind).toBe('pdf');
-    expect(imported.teacherName).toBe('Drs. Bambang Prasetyo, M.Pd.');
+    expect(imported.teacherName).toBe('Aswadi');
   });
 
   it('marks already-imported files and skips duplicates', async () => {
@@ -175,7 +175,7 @@ describe('Data & cadangan', () => {
     const payload = JSON.parse(text);
     expect(payload.app).toBe('ADM PKKS');
     expect(payload.docs.length).toBe(6);
-    expect(payload.teachers.length).toBe(4);
+    expect(payload.teachers.length).toBe(9);
   });
 
   it('restores a backup and rejects junk files', async () => {
@@ -301,7 +301,7 @@ describe('Dokumen unggahan lokal', () => {
           kind: 'pdf' as const,
           description: '',
           tags: [],
-          teacherId: 't-bambang',
+          teacherId: 't-aswadi',
           periode: '2026 - Semester 1',
           source: 'local' as const,
           blobKey: 'blob-local-1',
