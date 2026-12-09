@@ -54,6 +54,9 @@ Persyaratan: Node.js ≥ 20.
    (`https://drive.google.com/drive/folders/…`), lalu **Simpan & lanjut**.
 4. Pilih berkas dari daftar dan tekan **Impor ke arsip**.
 
+> Panduan langkah-demi-langkah untuk akun **belajar.id** (termasuk bila Cloud Console diblokir
+> admin domain sekolah): [`docs/api-google-drive-akun-belajar-id.md`](docs/api-google-drive-akun-belajar-id.md).
+
 **Folder privat (opsional):** buat *OAuth Client ID* (Web application), tambahkan alamat
 website ke **Authorized JavaScript origins**, isi Client ID di menu Drive, lalu tekan
 **Hubungkan akun Google**. Token akses hanya hidup di memori tab dan kedaluwarsa otomatis.
