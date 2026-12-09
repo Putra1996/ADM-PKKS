@@ -24,6 +24,7 @@ const ROUTES = [
 ];
 
 function mount(hash: string) {
+  localStorage.setItem('adm-pkks:mode-pengelola', '1');
   window.location.hash = hash;
   return render(
     <StoreProvider initial={{ ...defaultState(), onboarded: true }}>

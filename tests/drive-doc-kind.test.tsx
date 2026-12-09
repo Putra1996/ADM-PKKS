@@ -13,6 +13,7 @@ import { defaultState } from '../src/state/seed';
 import type { DocumentItem } from '../src/lib/types';
 
 function mount(hash: string) {
+  localStorage.setItem('adm-pkks:mode-pengelola', '1');
   window.location.hash = hash;
   return render(
     <StoreProvider initial={{ ...defaultState(), onboarded: true }}>

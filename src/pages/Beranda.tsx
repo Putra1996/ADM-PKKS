@@ -15,9 +15,10 @@ import { archiveShareHint } from '../lib/cloud';
 interface Props {
   navigate: (path: string) => void;
   onOpenDoc: (id: string) => void;
+  adminMode?: boolean;
 }
 
-export function Beranda({ navigate, onOpenDoc }: Props) {
+export function Beranda({ navigate, onOpenDoc, adminMode = false }: Props) {
   const { state, actions } = useStore();
   const { docs, byCategory, favorites, pinned, recent, totalViews, driveCount } = useDerived();
   const [qr, setQr] = useState<string>('');
@@ -70,9 +71,9 @@ export function Beranda({ navigate, onOpenDoc }: Props) {
             <button type="button" className="btn btn-primary btn-lg" onClick={() => navigate('#/arsip')}>
               <Icon name="archive" size={18} /> Jelajahi Arsip
             </button>
-            <button type="button" className="btn btn-lg" onClick={() => navigate('#/drive')}>
+            {adminMode && <button type="button" className="btn btn-lg" onClick={() => navigate('#/drive')}>
               <Icon name="drive" size={18} /> Hubungkan Drive
-            </button>
+            </button>}
           </div>
           <dl className="hero-stats">
             <div>
@@ -116,14 +117,14 @@ export function Beranda({ navigate, onOpenDoc }: Props) {
             <p className="qr-caption">
               Tempel di papan pengumuman atau bagikan ke guru. Arahkan kamera ponsel — halaman arsip langsung terbuka.
             </p>
-            <div className="row" style={{ gap: 8 }}>
+            {adminMode && <div className="row" style={{ gap: 8 }}>
               <button type="button" className="btn btn-sm btn-soft" onClick={() => navigate('#/qr')}>
                 <Icon name="qr" size={14} /> Buat QR lain
               </button>
               <button type="button" className="btn btn-sm" onClick={() => navigate('#/pindai')}>
                 <Icon name="scan" size={14} /> Pindai
               </button>
-            </div>
+            </div>}
           </div>
 
           <div className="today-card">
@@ -139,7 +140,7 @@ export function Beranda({ navigate, onOpenDoc }: Props) {
       </section>
 
       {/* ------------------------------------------------------- quick strip */}
-      <section className="quick-strip" aria-label="Aksi cepat">
+      {adminMode && <section className="quick-strip" aria-label="Aksi cepat">
         {[
           { icon: 'plus', title: 'Tambah dokumen', sub: 'Tautan Drive, PDF, catatan', path: '#/arsip?tambah=1' },
           { icon: 'scan', title: 'Pindai QR', sub: 'Kamera atau unggah gambar', path: '#/pindai' },
@@ -157,7 +158,7 @@ export function Beranda({ navigate, onOpenDoc }: Props) {
             <Icon name="chevronRight" size={16} />
           </button>
         ))}
-      </section>
+      </section>}
 
       {/* --------------------------------------------------------- categories */}
       <section style={{ marginTop: 44 }}>
@@ -210,7 +211,7 @@ export function Beranda({ navigate, onOpenDoc }: Props) {
             </h2>
           </div>
           <button type="button" className="btn btn-sm btn-ghost" onClick={() => navigate('#/arsip')}>
-            Kelola arsip <Icon name="arrowRight" size={15} />
+            {adminMode ? 'Kelola arsip' : 'Semua dokumen'} <Icon name="arrowRight" size={15} />
           </button>
         </div>
 
@@ -338,9 +339,9 @@ export function Beranda({ navigate, onOpenDoc }: Props) {
               Buka dokumen PDF lalu pilih <strong>Mode Buku</strong>. Anda bisa membalik halaman dengan geser,
               mengatur ukuran huruf, dan latar baca yang nyaman.
             </p>
-            <button type="button" className="btn btn-sm btn-soft" onClick={() => navigate('#/bantuan')}>
+            {adminMode && <button type="button" className="btn btn-sm btn-soft" onClick={() => navigate('#/bantuan')}>
               Pelajari cara pakai <Icon name="arrowRight" size={14} />
-            </button>
+            </button>}
           </div>
         </aside>
       </section>

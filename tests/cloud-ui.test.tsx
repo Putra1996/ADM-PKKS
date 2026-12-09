@@ -21,6 +21,7 @@ const SCHOOL_STATE = {
 };
 
 function renderApp(hash = '#/arsip') {
+  localStorage.setItem('adm-pkks:mode-pengelola', '1');
   window.location.hash = hash;
   return render(
     <StoreProvider initial={{ ...defaultState(), onboarded: true }}>
@@ -33,6 +34,7 @@ function renderApp(hash = '#/arsip') {
 
 beforeEach(() => {
   localStorage.clear();
+  localStorage.setItem('adm-pkks:mode-pengelola', '1');
   resetCloudSync();
   resetBuiltin();
   // Bawaannya: alamat ini tidak punya arsip online (situlah gunanya Drive /

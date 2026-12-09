@@ -23,10 +23,12 @@ export function Header({
   route,
   navigate,
   onOpenSearch,
+  adminMode = false,
 }: {
   route: Route;
   navigate: (path: string) => void;
   onOpenSearch: () => void;
+  adminMode?: boolean;
 }) {
   const { state, actions } = useStore();
   const [themeMenu, setThemeMenu] = useState(false);
@@ -93,7 +95,7 @@ export function Header({
         </a>
 
         <nav className="desktop-nav" aria-label="Navigasi utama">
-          {NAV.map((item) => {
+          {NAV.filter((item) => adminMode || ['beranda', 'arsip'].includes(item.route)).map((item) => {
             const active =
               item.route === route.name ||
               (item.route === 'arsip' && route.name === 'lihat') ||
@@ -122,7 +124,7 @@ export function Header({
             <kbd>/</kbd>
           </button>
 
-          <button
+          {adminMode && <button
             type="button"
             className="icon-btn btn-scan"
             onClick={() => navigate('#/pindai')}
@@ -130,7 +132,7 @@ export function Header({
             title="Pindai kode QR"
           >
             <Icon name="scan" size={19} />
-          </button>
+          </button>}
 
           <div className="theme-wrap" ref={menuRef}>
             <button
@@ -198,7 +200,7 @@ export function Header({
       {mobileOpen && (
         <div className="mobile-nav">
           <nav aria-label="Navigasi seluler">
-            {NAV.map((item) => (
+            {NAV.filter((item) => adminMode || ['beranda', 'arsip'].includes(item.route)).map((item) => (
               <a
                 key={item.hash}
                 href={item.hash}
@@ -213,7 +215,7 @@ export function Header({
                 {item.label}
               </a>
             ))}
-            <a
+            {adminMode && <><a
               href="#/pindai"
               onClick={(e) => {
                 e.preventDefault();
@@ -234,7 +236,7 @@ export function Header({
             >
               <Icon name="settings" size={18} />
               Pengaturan
-            </a>
+            </a></>}
           </nav>
         </div>
       )}

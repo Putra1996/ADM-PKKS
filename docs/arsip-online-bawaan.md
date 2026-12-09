@@ -44,6 +44,22 @@ Penyimpanan milik admin (Drive / database / Worker sendiri) tetap menang: bila
 
 Membaca arsip sengaja terbuka agar pengawas cukup membuka tautan sekolah.
 
+
+## Tampilan pengawas dan pengelola
+
+- Semua browser baru dibuka dalam **Mode Pengawas**: hanya menu Beranda dan
+  Arsip; halaman Arsip tidak menampilkan tombol tambah/edit/hapus/impor.
+  Perangkat ini membaca arsip online dan tidak mengirim perubahan lokal kembali
+  ke server.
+- Browser admin mengaktifkan **Mode Pengelola** satu kali dengan membuka
+  `https://adm-pkks.vercel.app/#/drive?kelola=1`. Pilihan disimpan hanya di
+  browser itu. Perangkat lain tidak mewarisinya; tautan/QR untuk pengawas tetap
+  membuka tampilan baca saja.
+- Perangkat pengawas yang mencoba membuka Drive, QR, atau Pengaturan langsung
+  akan kembali ke Beranda.
+- Ini pemisahan tampilan, **bukan login/keamanan akun**. Jangan bagikan tautan
+  `?kelola=1` kepada pengawas.
+
 ## Kalau ingin menutup arsip online
 
 Pengaturan → Data & cadangan → **Matikan arsip online**. Data lokal tidak
