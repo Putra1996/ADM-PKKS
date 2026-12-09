@@ -9,7 +9,9 @@ import { drivePreviewUrl } from '../lib/drive';
 import { objectUrlFor } from '../lib/blobStore';
 import { qrDataUrl } from '../lib/qr';
 import { absoluteUrl } from '../lib/router';
-import { identityOf, withIdentity } from '../state/identity';
+import { identityOf, withArchive, withIdentity } from '../state/identity';
+import { useCloudSync } from '../state/useCloudSync';
+import { archiveShareHint } from '../lib/cloud';
 import { useCopy, usePageMeta, useScrollLock } from '../lib/hooks';
 import { ownerOf, teacherNameMap } from '../lib/owner';
 
@@ -54,13 +56,17 @@ export function Lihat({ docId, navigate, onOpenDoc }: Props) {
   useScrollLock(fullscreen);
   usePageMeta(doc ? `${doc.title} — ADM PKKS` : 'Dokumen tidak ditemukan — ADM PKKS');
 
+  const cloud = useCloudSync();
   const shareUrl = useMemo(
     () =>
       absoluteUrl(
-        withIdentity(`#/lihat/${encodeURIComponent(docId)}`, identityOf(state.profile)),
+        withArchive(
+          withIdentity(`#/lihat/${encodeURIComponent(docId)}`, identityOf(state.profile)),
+          archiveShareHint(cloud.config),
+        ),
         state.settings.publicBaseUrl || undefined,
       ),
-    [docId, state.settings.publicBaseUrl, state.profile],
+    [docId, state.settings.publicBaseUrl, state.profile, cloud.config],
   );
 
   // Register the view once per document open.

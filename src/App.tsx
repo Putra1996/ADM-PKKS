@@ -11,8 +11,9 @@ import type { AppState } from './lib/types';
 import { useDocumentChrome } from './lib/hooks';
 import { useStore } from './state/store';
 import { Beranda } from './pages/Beranda';
-import { identityFromQuery } from './state/identity';
+import { archiveFromQuery, identityFromQuery } from './state/identity';
 import { pullFromStore, pushToStore, useCloudSync } from './state/useCloudSync';
+import { saveCloudConfig } from './lib/cloud';
 import { getSyncOrigin } from './lib/cloud';
 
 // Route-level code splitting keeps the first load small.
@@ -67,8 +68,10 @@ export function App() {
   const pulledAt = useRef(0);
   useEffect(() => {
     if (bootstrapped.current) return;
-    bootstrapped.current = true;
+    // A share link may adopt the shared store a moment after the first paint
+    // (see below), so wait until a store is actually configured.
     if (!cloud.connected) return;
+    bootstrapped.current = true;
     // Local edits that have not been published yet are never overwritten.
     const published = getSyncOrigin();
     const local = readJson<AppState | null>(STORAGE_KEYS.state, null);
@@ -99,6 +102,37 @@ export function App() {
     if (!linkedIdentity.schoolName) return;
     actions.adoptIdentity(linkedIdentity);
   }, [linkedIdentity, actions]);
+
+  // A share link/QR can carry the shared archive address. Without it a brand-new
+  // device (e.g. the pengawas' phone) has no idea where the school copy lives and
+  // shows an empty/sample archive until someone configures it by hand.
+  const archiveHint = useMemo(() => archiveFromQuery(query), [query]);
+  const adoptedStore = useRef('');
+  useEffect(() => {
+    if (!archiveHint) return;
+    const stamp = `${archiveHint.provider}:${archiveHint.location}`;
+    if (adoptedStore.current === stamp) return;
+    const current = cloud.config;
+    if (current.provider === archiveHint.provider && current.location.trim() === archiveHint.location) {
+      adoptedStore.current = stamp;
+      return;
+    }
+    adoptedStore.current = stamp;
+    saveCloudConfig({
+      provider: archiveHint.provider,
+      location: archiveHint.location,
+      key: archiveHint.key,
+      autoSync: true,
+      mirror: current.mirror,
+    });
+    cloud.saveConfig({
+      provider: archiveHint.provider,
+      location: archiveHint.location,
+      key: archiveHint.key,
+      autoSync: true,
+      mirror: current.mirror,
+    });
+  }, [archiveHint, cloud]);
 
   // Opening the setup form is a one-shot request: remember that it was asked
   // for so finishing it (which strips `?atur=1` from the URL) does not reopen it.

@@ -26,6 +26,41 @@ export interface Identity {
   kota?: string;
 }
 
+/**
+ * Where the shared archive lives, carried by the share link so a brand-new
+ * device (HP pengawas) reads the school copy instead of an empty placeholder.
+ *
+ * Shape: `?arsip=drive|generic&arsip_id=<berkas/URL>&arsip_kunci=<kunci>`.
+ */
+export interface ArchiveHint {
+  provider: 'drive' | 'generic';
+  location: string;
+  key?: string;
+}
+
+/** Tambahkan alamat penyimpanan bersama ke tautan/QR sekolah. */
+export function withArchive(hash: string, hint?: ArchiveHint | null): string {
+  if (!hint?.location?.trim()) return hash;
+  const [path, rawQuery = ''] = hash.split('?');
+  const params = new URLSearchParams(rawQuery);
+  if (!params.has('arsip')) {
+    params.set('arsip', hint.provider);
+    params.set('arsip_id', hint.location.trim());
+    if (hint.provider === 'generic' && hint.key) params.set('arsip_kunci', hint.key);
+  }
+  const query = params.toString();
+  return query ? `${path}?${query}` : path;
+}
+
+/** Baca alamat penyimpanan bersama dari tautan hasil pindai. */
+export function archiveFromQuery(query: Record<string, string>): ArchiveHint | undefined {
+  const provider = query.arsip === 'drive' ? 'drive' : query.arsip === 'generic' ? 'generic' : null;
+  const location = (query.arsip_id ?? '').trim();
+  if (!provider || !location) return undefined;
+  if (provider === 'generic' && !/^https?:\/\//i.test(location)) return undefined;
+  return { provider, location, key: provider === 'generic' ? query.arsip_kunci?.trim() || undefined : undefined };
+}
+
 const IDENTITY_PARAMS: Array<[keyof Identity, string]> = [
   ['schoolName', 'sekolah'],
   ['kepalaSekolah', 'kepsek'],

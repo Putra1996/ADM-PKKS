@@ -405,3 +405,24 @@ export function setSyncOrigin(origin: SyncOrigin): void {
 export function getSyncOrigin(): SyncOrigin | null {
   return readJson<SyncOrigin | null>(STORAGE_KEYS.origin, null);
 }
+
+/**
+ * Penyimpanan bersama sebagai data yang bisa ikut di tautan/QR sekolah.
+ *
+ * Tanpa ini, pengawas yang membuka tautan di HP baru hanya melihat arsip
+ * kosong/percobaan karena konfigurasi penyimpanan hanya ada di peramban admin.
+ */
+export interface ArchiveShareHint {
+  provider: 'drive' | 'generic';
+  location: string;
+  key?: string;
+}
+
+export function archiveShareHint(config: CloudConfig): ArchiveShareHint | null {
+  if (config.provider === 'none' || !config.location.trim()) return null;
+  return {
+    provider: config.provider,
+    location: config.location.trim(),
+    key: config.provider === 'generic' ? config.key : undefined,
+  };
+}
