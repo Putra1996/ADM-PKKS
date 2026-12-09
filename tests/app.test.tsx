@@ -13,7 +13,9 @@ vi.mock('../src/components/PdfBook', () => ({
   },
 }));
 
-function renderApp(hash = '#/') {
+function renderApp(hash = '#/', adminMode = true) {
+  if (adminMode) localStorage.setItem('adm-pkks:mode-pengelola', '1');
+  else localStorage.removeItem('adm-pkks:mode-pengelola');
   window.location.hash = hash;
   return render(
     <StoreProvider initial={{ ...defaultState(), onboarded: true }}>
@@ -30,6 +32,15 @@ beforeEach(() => {
 });
 
 describe('App shell', () => {
+  it('membatasi perangkat pengawas ke Beranda dan Arsip, termasuk bila membuka tautan Drive langsung', async () => {
+    renderApp('#/drive', false);
+    expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /Koneksi Drive/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Beranda' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Arsip' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Drive' })).not.toBeInTheDocument();
+  });
+
   it('renders the landing page with hero, categories and QR', async () => {
     renderApp('#/');
     expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument();

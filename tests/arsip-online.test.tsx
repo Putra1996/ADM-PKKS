@@ -101,6 +101,12 @@ describe('Arsip online bawaan', () => {
     renderApp('#/arsip');
 
     expect(await screen.findByText('Laporan PPKKS daring')).toBeInTheDocument();
+    // Tampilan perangkat pengawas hanya baca, tanpa menu konfigurasi atau kartu setup.
+    expect(screen.getByRole('link', { name: 'Beranda' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Arsip' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Drive' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Agar perangkat lain melihat arsip yang sama/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Tambah dokumen/i })).not.toBeInTheDocument();
     // Tidak perlu mengisi apa pun: konfigurasi tetap kosong.
     expect(localStorage.getItem('adm-pkks:sync.settings')).toBeNull();
   });
@@ -109,7 +115,7 @@ describe('Arsip online bawaan', () => {
     const store = fakeOnlineStore(null);
     vi.stubGlobal('fetch', store.fetchMock);
 
-    renderApp('#/arsip');
+    renderApp('#/arsip?kelola=1');
     await screen.findByText('Laporan PPKKS daring').catch(() => undefined);
 
     // Autosync menunggu 4 detik setelah perubahan supaya tidak menembak tiap ketikan.

@@ -11,6 +11,7 @@ vi.mock('../src/components/PdfBook', () => ({
 }));
 
 function mount(hash: string, initial?: ReturnType<typeof defaultState>) {
+  localStorage.setItem('adm-pkks:mode-pengelola', '1');
   window.location.hash = hash;
   return render(
     <StoreProvider initial={initial ?? { ...defaultState(), onboarded: true }}>

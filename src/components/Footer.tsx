@@ -1,6 +1,6 @@
 import { Icon } from './ui/Icon';
 
-export function Footer({ navigate }: { navigate: (path: string) => void }) {
+export function Footer({ navigate, adminMode = false }: { navigate: (path: string) => void; adminMode?: boolean }) {
   return (
     <footer className="app-footer">
       <div className="shell footer-inner">
@@ -14,7 +14,7 @@ export function Footer({ navigate }: { navigate: (path: string) => void }) {
           </div>
         </div>
 
-        <nav className="footer-links" aria-label="Tautan footer">
+        {adminMode && <nav className="footer-links" aria-label="Tautan footer">
           <button type="button" onClick={() => navigate('#/arsip')}>
             Arsip
           </button>
@@ -33,7 +33,7 @@ export function Footer({ navigate }: { navigate: (path: string) => void }) {
           <button type="button" onClick={() => navigate('#/tentang')}>
             Tentang
           </button>
-        </nav>
+        </nav>}
 
         <p className="tiny footer-note">
           <Icon name="shield" size={12} /> Data tersimpan di peramban Anda. Berkas dokumen tetap berada di Google

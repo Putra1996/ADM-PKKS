@@ -26,9 +26,10 @@ interface DocCardProps {
   onOpen: (id: string) => void;
   onToggleFavorite: (id: string) => void;
   compact?: boolean;
+  readOnly?: boolean;
 }
 
-function DocCardBase({ doc, teacherName, onOpen, onToggleFavorite, compact = false }: DocCardProps) {
+function DocCardBase({ doc, teacherName, onOpen, onToggleFavorite, compact = false, readOnly = false }: DocCardProps) {
   const meta = CATEGORY_META[doc.category] ?? CATEGORY_META.Lainnya;
   const inDrive = Boolean(doc.driveFileId) || doc.source === 'drive';
 
@@ -89,7 +90,7 @@ function DocCardBase({ doc, teacherName, onOpen, onToggleFavorite, compact = fal
         </span>
       </button>
 
-      <button
+      {!readOnly && <button
         type="button"
         className="doc-fav"
         aria-pressed={doc.favorite}
@@ -97,7 +98,7 @@ function DocCardBase({ doc, teacherName, onOpen, onToggleFavorite, compact = fal
         onClick={() => onToggleFavorite(doc.id)}
       >
         <Icon name="star" size={16} filled={doc.favorite} />
-      </button>
+      </button>}
     </article>
   );
 }

@@ -22,6 +22,7 @@ interface Props {
   initialEditId?: string;
   autoOpenForm?: boolean;
   onConsumeParams: () => void;
+  readOnly?: boolean;
 }
 
 export function Arsip({
@@ -32,6 +33,7 @@ export function Arsip({
   initialEditId,
   autoOpenForm,
   onConsumeParams,
+  readOnly = false,
 }: Props) {
   usePageMeta('Arsip Dokumen — ADM PKKS', 'Telusuri, filter, dan kelola seluruh dokumen PKKS.');
 
@@ -52,17 +54,17 @@ export function Arsip({
   useEffect(() => {
     if (initialQuery) setQuery(initialQuery);
     if (initialCategory) setCategory(initialCategory as Category);
-    if (autoOpenForm) {
+    if (autoOpenForm && !readOnly) {
       setEditing(null);
       setFormOpen(true);
     }
-    const target = initialEditId ? state.docs.find((d) => d.id === initialEditId) : undefined;
+    const target = !readOnly && initialEditId ? state.docs.find((d) => d.id === initialEditId) : undefined;
     if (target) {
       setEditing(target);
       setFormOpen(true);
     }
     if (initialQuery || initialCategory || autoOpenForm || initialEditId) onConsumeParams();
-  }, [initialQuery, initialCategory, autoOpenForm, initialEditId, state.docs, onConsumeParams]);
+  }, [initialQuery, initialCategory, autoOpenForm, initialEditId, state.docs, onConsumeParams, readOnly]);
 
   const teacherName = useMemo(() => teacherNameMap(state.teachers), [state.teachers]);
 
@@ -132,26 +134,14 @@ export function Arsip({
             {formatNumber(state.docs.length)} dokumen tersimpan · {formatNumber(filtered.length)} ditampilkan
           </p>
         </div>
-        <div className="row" style={{ gap: 8 }}>
-          <button
-            type="button"
-            className="btn btn-sm"
-            onClick={() => navigate('#/drive')}
-            title="Impor dari Google Drive"
-          >
+        {!readOnly && <div className="row" style={{ gap: 8 }}>
+          <button type="button" className="btn btn-sm" onClick={() => navigate('#/drive')} title="Impor dari Google Drive">
             <Icon name="drive" size={15} /> Impor Drive
           </button>
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
-            onClick={() => {
-              setEditing(null);
-              setFormOpen(true);
-            }}
-          >
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => { setEditing(null); setFormOpen(true); }}>
             <Icon name="plus" size={15} /> Tambah dokumen
           </button>
-        </div>
+        </div>}
       </div>
 
       <div className="archive-toolbar card card-pad" style={{ marginTop: 20 }}>
@@ -279,22 +269,15 @@ export function Arsip({
           </span>
           <strong>Tidak ada dokumen yang cocok</strong>
           <p className="tiny" style={{ maxWidth: 420 }}>
-            Coba ubah kata kunci atau reset filter. Anda juga bisa menambahkan dokumen baru ke arsip.
+            Coba ubah kata kunci atau reset filter untuk melihat dokumen lainnya.
           </p>
           <div className="row" style={{ justifyContent: 'center' }}>
             <button type="button" className="btn btn-sm" onClick={resetFilters}>
               Reset filter
             </button>
-            <button
-              type="button"
-              className="btn btn-sm btn-primary"
-              onClick={() => {
-                setEditing(null);
-                setFormOpen(true);
-              }}
-            >
+            {!readOnly && <button type="button" className="btn btn-sm btn-primary" onClick={() => { setEditing(null); setFormOpen(true); }}>
               <Icon name="plus" size={14} /> Tambah dokumen
-            </button>
+            </button>}
           </div>
         </div>
       ) : view === 'grid' ? (
@@ -306,8 +289,9 @@ export function Arsip({
                 teacherName={ownerOf(doc, teacherName)}
                 onOpen={onOpenDoc}
                 onToggleFavorite={actions.toggleFavorite}
+                readOnly={readOnly}
               />
-              <div className="doc-card-tools">
+              {!readOnly && <div className="doc-card-tools">
                 <button
                   type="button"
                   className="icon-btn btn-sm"
@@ -339,7 +323,7 @@ export function Arsip({
                 >
                   <Icon name="trash" size={14} />
                 </button>
-              </div>
+              </div>}
             </div>
           ))}
         </div>
@@ -356,9 +340,7 @@ export function Arsip({
                 <th scope="col" className="num">
                   Dibuka
                 </th>
-                <th scope="col">
-                  <span className="sr-only">Aksi</span>
-                </th>
+                {!readOnly && <th scope="col"><span className="sr-only">Aksi</span></th>}
               </tr>
             </thead>
             <tbody>
@@ -379,7 +361,7 @@ export function Arsip({
                   <td className="muted">{ownerOf(doc, teacherName)}</td>
                   <td className="muted mono">{new Date(doc.updatedAt).toLocaleDateString('id-ID')}</td>
                   <td className="num">{doc.views}</td>
-                  <td>
+                  {!readOnly && <td>
                     <div className="row-tight" style={{ justifyContent: 'flex-end' }}>
                       <button
                         type="button"
@@ -401,7 +383,7 @@ export function Arsip({
                         <Icon name="trash" size={14} />
                       </button>
                     </div>
-                  </td>
+                  </td>}
                 </tr>
               ))}
             </tbody>
@@ -409,7 +391,7 @@ export function Arsip({
         </div>
       )}
 
-      <DocForm
+      {!readOnly && <DocForm
         open={formOpen}
         initial={editing}
         onClose={() => {
@@ -421,9 +403,9 @@ export function Arsip({
           setEditing(null);
           if (created) onOpenDoc(id);
         }}
-      />
+      />}
 
-      <ConfirmDialog
+      {!readOnly && <ConfirmDialog
         open={Boolean(deleting)}
         title="Hapus dokumen?"
         message={`“${deleting?.title ?? ''}” akan dihapus dari arsip. Berkas asli di Google Drive tidak terhapus.`}
@@ -440,7 +422,7 @@ export function Arsip({
             onClick: () => actions.restoreDoc(target),
           });
         }}
-      />
+      />}
     </div>
   );
 }

@@ -58,6 +58,15 @@ export function App() {
   const { route, navigate } = useRouter();
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState<Record<string, string>>(() => parseHashQuery());
+  // Perangkat biasa adalah mode pengawas (hanya baca). Mode pengelola hanya
+  // aktif pada perangkat ini setelah dibuka dengan #/drive?kelola=1.
+  const [adminMode, setAdminMode] = useState(() => {
+    try {
+      return localStorage.getItem('adm-pkks:mode-pengelola') === '1' || parseHashQuery().kelola === '1' || parseHashQuery().atur === '1';
+    } catch {
+      return parseHashQuery().kelola === '1' || parseHashQuery().atur === '1';
+    }
+  });
   // Only an explicit request (`?atur=1`, or the Pengaturan button) opens the
   // setup form. Arriving from a QR code must land on the content instead.
   const [showOnboarding, setShowOnboarding] = useState(false);
@@ -118,13 +127,13 @@ export function App() {
 
   // Publish changes automatically (except right after a pull, which would echo).
   useEffect(() => {
-    if (!cloud.connected || !cloud.autoSync) return;
+    if (!adminMode || !cloud.connected || !cloud.autoSync) return;
     if (Date.now() - pulledAt.current < 3000) return;
     const timer = window.setTimeout(() => {
       void pushToStore(state);
     }, 4000);
     return () => window.clearTimeout(timer);
-  }, [state, cloud.connected, cloud.autoSync]);
+  }, [state, cloud.connected, cloud.autoSync, adminMode]);
 
   // Adopt the school identity carried by a share link / QR code, so scanning a
   // printed code never re-asks "atur nama sekolah".
@@ -182,12 +191,16 @@ export function App() {
       setShowOnboarding(true);
       return;
     }
+    if (!adminMode) {
+      setSetupPrompt(false);
+      return;
+    }
     if (setupRequested.current) return;
     // Nudge (never block) when there is something a human must decide:
     // the school identity is still a placeholder, or the archive has no shared
     // store yet — without one, every other device only sees the sample archive.
     setSetupPrompt(!state.profile.schoolName?.trim() || !cloud.connected);
-  }, [query.atur, state.profile.schoolName, cloud.connected]);
+  }, [query.atur, state.profile.schoolName, cloud.connected, adminMode]);
 
   useDocumentChrome({
     theme: state.settings.theme,
@@ -199,6 +212,22 @@ export function App() {
   useEffect(() => {
     setQuery(parseHashQuery());
   }, [route]);
+
+  // Tautan khusus ini hanya mengaktifkan menu pengelola di browser yang
+  // membukanya. Tautan publik/QR biasa tidak membawa izin tersebut.
+  useEffect(() => {
+    if (query.kelola === '1' || query.atur === '1') {
+      setAdminMode(true);
+      try { localStorage.setItem('adm-pkks:mode-pengelola', '1'); } catch { /* private storage may be unavailable */ }
+    }
+  }, [query.kelola, query.atur]);
+
+  // Paksa halaman lain kembali ke Beranda untuk perangkat pengawas.
+  useEffect(() => {
+    if (!adminMode && !['beranda', 'arsip', 'lihat'].includes(route.name)) {
+      navigate('#/', { replace: true });
+    }
+  }, [adminMode, route.name, navigate]);
 
   // Keep the document title in sync with the active page (tabs, bookmarks, share sheets).
   useEffect(() => {
@@ -230,9 +259,13 @@ export function App() {
   }, []);
 
   const page = useMemo(() => {
+    // Jangan tampilkan sekilas halaman konfigurasi sebelum guard navigasi berjalan.
+    if (!adminMode && !['beranda', 'arsip', 'lihat'].includes(route.name)) {
+      return <Beranda navigate={navigate} onOpenDoc={openDoc} adminMode={false} />;
+    }
     switch (route.name) {
       case 'beranda':
-        return <Beranda navigate={navigate} onOpenDoc={openDoc} />;
+        return <Beranda navigate={navigate} onOpenDoc={openDoc} adminMode={adminMode} />;
       case 'arsip':
         return (
           <Arsip
@@ -243,6 +276,7 @@ export function App() {
             initialEditId={query.edit}
             autoOpenForm={query.tambah === '1'}
             onConsumeParams={consumeParams}
+            readOnly={!adminMode}
           />
         );
       case 'lihat':
@@ -275,18 +309,18 @@ export function App() {
           </div>
         );
     }
-  }, [route, navigate, openDoc, query, consumeParams]);
+  }, [route, navigate, openDoc, query, consumeParams, adminMode]);
 
   return (
     <div className={`app${route.name === 'lihat' ? ' app-reader' : ''}`}>
       <a className="skip-link" href="#konten-utama">
         Lewati ke konten utama
       </a>
-      <Header route={route} navigate={navigate} onOpenSearch={() => setSearchOpen(true)} />
+      <Header route={route} navigate={navigate} onOpenSearch={() => setSearchOpen(true)} adminMode={adminMode} />
       <main id="konten-utama" tabIndex={-1}>
         <Suspense fallback={<PageFallback />}>{page}</Suspense>
       </main>
-      <Footer navigate={navigate} />
+      <Footer navigate={navigate} adminMode={adminMode} />
 
       {setupPrompt && (
         <WelcomeCard
