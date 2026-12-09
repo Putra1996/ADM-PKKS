@@ -117,6 +117,47 @@ describe('Google Drive', () => {
     expect(imported.teacherName).toBe('Aswadi');
   });
 
+  it('mengimpor Word/Excel/Drive-native sebagai dokumen terbaca, ZIP tetap tautan', async () => {
+    const user = userEvent.setup();
+    const files = [
+      { id: 'drv-docx', name: 'Laporan Kurikulum.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', size: '2048', modifiedTime: '2026-12-03T02:00:00.000Z' },
+      { id: 'drv-sheet', name: 'Rekap Kehadiran', mimeType: 'application/vnd.google-apps.spreadsheet', size: '1024', modifiedTime: '2026-12-03T02:00:00.000Z' },
+      { id: 'drv-zip', name: 'Bukti PMM.zip', mimeType: 'application/zip', size: '900000', modifiedTime: '2026-12-03T02:00:00.000Z' },
+    ];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes('drive/v3/files')) {
+          return new Response(
+            JSON.stringify({
+              files: [
+                ...files,
+                { id: 'drv-pdf-x', name: 'SK Tugas.pdf', mimeType: 'application/pdf', size: '1024', modifiedTime: '2026-12-03T02:00:00.000Z' },
+              ],
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          );
+        }
+        return new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }),
+    );
+
+    mount('#/drive', connected());
+    for (const name of ['Laporan Kurikulum', 'Rekap Kehadiran', 'Bukti PMM', 'SK Tugas']) {
+      await user.click(await screen.findByRole('checkbox', { name: new RegExp(`Pilih ${name}`) }));
+    }
+    await user.click(screen.getByRole('button', { name: /Impor ke arsip/i }));
+    await settle();
+
+    const byId = (id: string) => stored().docs.find((d: { driveFileId?: string }) => d.driveFileId === id);
+    expect(byId('drv-docx')?.kind).toBe('pdf');
+    expect(byId('drv-sheet')?.kind).toBe('pdf');
+    expect(byId('drv-pdf-x')?.kind).toBe('pdf');
+    // Arsip tidak bisa dipratinjau: disimpan sebagai tautan, bukan buku kosong.
+    expect(byId('drv-zip')?.kind).toBe('link');
+  });
+
   it('marks already-imported files and skips duplicates', async () => {
     const user = userEvent.setup();
     mount('#/drive', connected());

@@ -110,9 +110,11 @@ export function App() {
       return;
     }
     if (setupRequested.current) return;
-    // Nudge (never block) when the identity is still the placeholder.
-    setSetupPrompt(!state.profile.schoolName?.trim());
-  }, [query.atur, state.profile.schoolName]);
+    // Nudge (never block) when there is something a human must decide:
+    // the school identity is still a placeholder, or the archive has no shared
+    // store yet — without one, every other device only sees the sample archive.
+    setSetupPrompt(!state.profile.schoolName?.trim() || !cloud.connected);
+  }, [query.atur, state.profile.schoolName, cloud.connected]);
 
   useDocumentChrome({
     theme: state.settings.theme,
@@ -215,10 +217,15 @@ export function App() {
 
       {setupPrompt && (
         <WelcomeCard
+          connected={cloud.connected}
           onDismiss={() => setSetupPrompt(false)}
           onOpenSettings={() => {
             setSetupPrompt(false);
-            navigate('#/pengaturan?tab=profil');
+            navigate('#/pengaturan?tab=data');
+          }}
+          onSync={() => {
+            setSetupPrompt(false);
+            navigate('#/pengaturan?tab=data');
           }}
           onStart={() => {
             setSetupPrompt(false);

@@ -222,12 +222,32 @@ export function isFolderMime(mimeType: string): boolean {
   return mimeType === FOLDER_MIME;
 }
 
+/**
+ * Kind of document an imported Drive file becomes.
+ *
+ * Google renders PDFs, Office files and images in its previewer page by page,
+ * so those keep the book view. Archives and binaries (ZIP, RAR, APK…) cannot be
+ * previewed and are stored as plain links instead of promising an empty reader.
+ */
 export function driveDocKind(mimeType: string, name: string): 'pdf' | 'image' | 'video' | 'link' {
   const m = mimeType.toLowerCase();
   const n = name.toLowerCase();
+  if (/\.(zip|rar|7z|tar|gz|bz2|exe|apk|iso|dmg)$/.test(n)) return 'link';
   if (m === 'application/pdf' || n.endsWith('.pdf')) return 'pdf';
   if (m.startsWith('image/') || /\.(png|jpe?g|webp|gif)$/.test(n)) return 'image';
   if (m.startsWith('video/') || /\.(mp4|webm|mov)$/.test(n)) return 'video';
+  if (
+    m === 'application/msword' ||
+    m === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' ||
+    m === 'application/vnd.ms-excel' ||
+    m === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' ||
+    m === 'application/vnd.ms-powerpoint' ||
+    m === 'application/vnd.openxmlformats-officedocument.presentationml.presentation' ||
+    m.startsWith('application/vnd.google-apps.')
+  ) {
+    return 'pdf'; // dibaca sebagai buku lewat pratinjau halaman Google
+  }
+  if (/\.(docx?|xlsx?|pptx?)$/.test(n)) return 'pdf';
   return 'link';
 }
 

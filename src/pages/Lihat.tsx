@@ -513,6 +513,13 @@ export function Lihat({ docId, navigate, onOpenDoc }: Props) {
                       Untuk dokumen Drive atau gambar, gunakan Mode Buku atau Pratinjau. Anda tetap dapat membuka
                       berkas asli lewat tombol di bawah.
                     </p>
+                    {doc.kind === 'link' && (
+                      <p className="tiny">
+                        <Icon name="info" size={13} /> Dokumen ini tersimpan sebagai tautan (folder, ZIP, atau berkas
+                        yang tidak dapat dipratinjau Google). Mode Buku hanya tersedia untuk berkas PDF, Word, Excel,
+                        PowerPoint, atau gambar yang dibagikan “Siapa saja yang memiliki link”.
+                      </p>
+                    )}
                     {doc.url && (
                       <a className="btn btn-sm btn-primary" href={doc.url} target="_blank" rel="noreferrer noopener">
                         <Icon name="external" size={14} /> Buka berkas asli

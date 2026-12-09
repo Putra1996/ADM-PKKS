@@ -117,11 +117,26 @@ export function DocForm({ open, initial, onClose, onSaved }: Props) {
         if (!parsed) throw new Error('Tautan Drive tidak valid.');
         driveFileId = parsed.fileId;
         url = drivePreviewUrl(parsed.fileId);
-        kind = parsed.kind === 'folder' ? 'link' : 'pdf';
         source = 'drive';
-        mimeType = mimeType ?? 'application/pdf';
-        fileName = fileName ?? `${title.trim()}.pdf`;
-        sizeLabel = sizeLabel ?? 'Di Google Drive';
+        if (parsed.kind === 'folder') {
+          // A folder link is a container, not a readable document: keep it as a
+          // link so the reader does not promise a page-by-page book view.
+          kind = 'link';
+          mimeType = undefined;
+          fileName = undefined;
+          sizeLabel = 'Folder Google Drive';
+        } else {
+          // Google's previewer renders PDF, DOCX/XLSX/PPTX and images page by
+          // page, so "Mode Buku" works for those even though the real mime type
+          // is not known from a link. Only archives/binaries (ZIP, RAR, APK…)
+          // cannot be previewed and are demoted to a plain link.
+          const hint = `${title} ${driveLink}`.toLowerCase();
+          const unpreviewable = /\.(zip|rar|7z|tar|gz|bz2|exe|apk|iso|dmg)$/.test(hint);
+          kind = unpreviewable ? 'link' : 'pdf';
+          mimeType = kind === 'pdf' ? mimeType ?? 'application/pdf' : undefined;
+          fileName = kind === 'pdf' ? fileName ?? `${title.trim()}.pdf` : undefined;
+          sizeLabel = kind === 'pdf' ? sizeLabel ?? 'Di Google Drive' : 'Berkas Google Drive';
+        }
       } else if (mode === 'upload') {
         if (file) {
           blobKey = `blob-${id}`;
@@ -333,7 +348,8 @@ export function DocForm({ open, initial, onClose, onSaved }: Props) {
           ) : (
             <span className="hint">
               Pastikan berkas dibagikan <strong>“Siapa saja yang memiliki link”</strong> agar dapat ditampilkan.
-              Folder juga didukung.
+              Tautan <em>folder</em> juga diterima, tetapi hanya sebagai tautan — untuk Mode Buku, tempel tautan
+              berkas PDF-nya (bukan folder atau ZIP).
             </span>
           )}
         </label>
