@@ -613,6 +613,16 @@ html[data-reduce-motion='true'] *::after {
   line-height: 1.5;
 }
 
+.hint .link-btn {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--accent, #0f766e);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .error-text {
   font-size: 12px;
   color: var(--danger);

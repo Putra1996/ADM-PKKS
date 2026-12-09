@@ -126,42 +126,62 @@ export async function ensureDriveArchive(
   token: string,
   folderId?: string,
   opts: FetchOptions = {},
-): Promise<string> {
+): Promise<{ id: string; fellBack: boolean }> {
   if (!token) throw new CloudError('Hubungkan akun Google dulu.', 'write-denied');
   const doFetch = opts.fetchImpl ?? fetch;
 
   // Reuse a previous archive file so repeated clicks do not litter the Drive.
-  const q = [
-    `name = '${ARCHIVE_FILE_NAME}'`,
-    'trashed = false',
-    folderId ? `'${folderId.replace(/'/g, "\\'")}' in parents` : '',
-  ]
-    .filter(Boolean)
-    .join(' and ');
-  const listUrl = `${DRIVE_API}?q=${encodeURIComponent(q)}&fields=${encodeURIComponent('files(id,name)')}&pageSize=1`;
-  const found = await doFetch(listUrl, { headers: { Authorization: `Bearer ${token}` }, signal: opts.signal });
+  const parents = folderId ? `'${folderId.replace(/'/g, "\\'")}' in parents` : '';
+  const q = [`name = '${ARCHIVE_FILE_NAME}'`, 'trashed = false', parents].filter(Boolean).join(' and ');
+
+  const createFile = async (withParents: boolean) =>
+    doFetch(`${DRIVE_API}?fields=id,webViewLink`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: ARCHIVE_FILE_NAME,
+        mimeType: 'application/json',
+        ...(withParents && folderId ? { parents: [folderId] } : {}),
+      }),
+      signal: opts.signal,
+    });
+
+  /**
+   * Folder tujuan sering salah tempel (ID berkas, ID dokumen, atau folder milik
+   * akun lain) dan Drive menjawab 404 — bukan galat izin. Arsip tetap harus
+   * bisa dibuat, jadi Folder tadi dilepas lalu berkas dibuat di folder utama.
+   */
+  const createAnywhere = async (): Promise<{ id: string; fellBack: boolean }> => {
+    const res = await createFile(Boolean(folderId));
+    if (res.status === 404 && folderId) {
+      const retry = await createFile(false);
+      if (retry.status === 401 || retry.status === 403) {
+        throw new CloudError('Akun Google tidak berizin membuat berkas arsip.', 'write-denied');
+      }
+      if (!retry.ok) throw new CloudError(`Gagal membuat berkas arsip di Drive (${retry.status}).`, 'network');
+      const data = (await retry.json().catch(() => ({}))) as { id?: string };
+      if (!data.id) throw new CloudError('Drive tidak mengembalikan ID berkas arsip.', 'network');
+      return { id: data.id, fellBack: true };
+    }
+    if (res.status === 401 || res.status === 403) {
+      throw new CloudError('Akun Google tidak berizin membuat berkas arsip.', 'write-denied');
+    }
+    if (!res.ok) throw new CloudError(`Gagal membuat berkas arsip di Drive (${res.status}).`, 'network');
+    const data = (await res.json().catch(() => ({}))) as { id?: string };
+    if (!data.id) throw new CloudError('Drive tidak mengembalikan ID berkas arsip.', 'network');
+    return { id: data.id, fellBack: false };
+  };
+
+  const found = await doFetch(
+    `${DRIVE_API}?q=${encodeURIComponent(q)}&fields=${encodeURIComponent('files(id,name)')}&pageSize=1`,
+    { headers: { Authorization: `Bearer ${token}` }, signal: opts.signal },
+  );
   if (found.ok) {
     const data = (await found.json().catch(() => ({}))) as { files?: Array<{ id: string }> };
-    if (data.files?.[0]?.id) return data.files[0].id;
+    if (data.files?.[0]?.id) return { id: data.files[0].id, fellBack: false };
   }
 
-  const res = await doFetch(`${DRIVE_API}?fields=id,webViewLink`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      name: ARCHIVE_FILE_NAME,
-      mimeType: 'application/json',
-      ...(folderId ? { parents: [folderId] } : {}),
-    }),
-    signal: opts.signal,
-  });
-  if (res.status === 401 || res.status === 403) {
-    throw new CloudError('Akun Google tidak berizin membuat berkas arsip.', 'write-denied');
-  }
-  if (!res.ok) throw new CloudError(`Gagal membuat berkas arsip di Drive (${res.status}).`, 'network');
-  const created = (await res.json().catch(() => ({}))) as { id?: string };
-  if (!created.id) throw new CloudError('Drive tidak mengembalikan ID berkas arsip.', 'network');
-  return created.id;
+  return createAnywhere();
 }
 
 /** Public link to the archive file (text/plain preview) so it can be shared. */
@@ -384,4 +404,25 @@ export function setSyncOrigin(origin: SyncOrigin): void {
 
 export function getSyncOrigin(): SyncOrigin | null {
   return readJson<SyncOrigin | null>(STORAGE_KEYS.origin, null);
+}
+
+/**
+ * Penyimpanan bersama sebagai data yang bisa ikut di tautan/QR sekolah.
+ *
+ * Tanpa ini, pengawas yang membuka tautan di HP baru hanya melihat arsip
+ * kosong/percobaan karena konfigurasi penyimpanan hanya ada di peramban admin.
+ */
+export interface ArchiveShareHint {
+  provider: 'drive' | 'generic';
+  location: string;
+  key?: string;
+}
+
+export function archiveShareHint(config: CloudConfig): ArchiveShareHint | null {
+  if (config.provider === 'none' || !config.location.trim()) return null;
+  return {
+    provider: config.provider,
+    location: config.location.trim(),
+    key: config.provider === 'generic' ? config.key : undefined,
+  };
 }

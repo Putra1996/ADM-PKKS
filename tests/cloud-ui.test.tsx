@@ -280,3 +280,20 @@ describe('Dua penyimpanan aktif sekaligus', () => {
     expect(await screen.findByText(/Alamat penyimpanan kedua belum valid/i)).toBeInTheDocument();
   });
 });
+
+describe('ID berkas arsip untuk perangkat lain', () => {
+  it('menampilkan tombol salin ID berkas setelah Drive tersambung', async () => {
+    const user = userEvent.setup();
+    saveCloudConfig({ provider: 'drive', location: 'ARCHIVE_FILE_ID_123' });
+    const writeText = vi.fn(async () => {});
+    // `useCopy` memakai jalur clipboard hanya pada secure context (jsdom: http).
+    Object.defineProperty(window, 'isSecureContext', { configurable: true, value: true });
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+
+    renderApp('#/pengaturan?tab=data');
+    const copyBtn = await screen.findByRole('button', { name: /Salin ID berkas arsip/i });
+    await user.click(copyBtn);
+    expect(writeText).toHaveBeenCalledWith('ARCHIVE_FILE_ID_123');
+    expect(await screen.findByText(/ID berkas arsip disalin/i)).toBeInTheDocument();
+  });
+});

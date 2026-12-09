@@ -202,10 +202,11 @@ describe('ensureDriveArchive', () => {
     const fetchImpl = vi.fn(async (_url: string, _init?: RequestInit) =>
       jsonResponse({ files: [{ id: 'existing-file' }] }),
     );
-    const id = await ensureDriveArchive('ya29.token', undefined, {
+    const { id, fellBack } = await ensureDriveArchive('ya29.token', undefined, {
       fetchImpl: fetchImpl as unknown as typeof fetch,
     });
     expect(id).toBe('existing-file');
+    expect(fellBack).toBe(false);
     expect(String(fetchImpl.mock.calls[0][0])).toContain('adm-pkks-arsip.json');
     expect((fetchImpl.mock.calls[0][1]?.headers as Record<string, string>).Authorization).toBe('Bearer ya29.token');
   });
@@ -218,16 +219,39 @@ describe('ensureDriveArchive', () => {
       if (init?.method === 'POST') return jsonResponse({ id: 'new-file' });
       return jsonResponse({ files: [] });
     });
-    const id = await ensureDriveArchive('ya29.token', 'FOLDERID1234', {
+    const { id, fellBack } = await ensureDriveArchive('ya29.token', 'FOLDERID1234', {
       fetchImpl: fetchImpl as unknown as typeof fetch,
     });
     expect(id).toBe('new-file');
+    expect(fellBack).toBe(false);
     const post = calls.find((c) => c[1]?.method === 'POST')!;
     expect(post[0]).toContain('drive/v3/files');
     expect(JSON.parse(String(post[1]?.body))).toMatchObject({
       name: 'adm-pkks-arsip.json',
       parents: ['FOLDERID1234'],
     });
+  });
+
+  it('folder tujuan 404: berkas dibuat di folder utama Drive (tanpa parents)', async () => {
+    const { ensureDriveArchive } = await import('../src/lib/cloud');
+    const posts: Array<Record<string, unknown>> = [];
+    const fetchImpl = vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') {
+        const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+        posts.push(body);
+        // Folder asing/tidak ada → Drive menjawab 404 ServiceException.
+        if (body.parents) return new Response('{"error":{"code":404}}', { status: 404 });
+        return jsonResponse({ id: 'fallback-file' });
+      }
+      return jsonResponse({ files: [] });
+    });
+
+    const result = await ensureDriveArchive('ya29.token', 'FOLDER_ASING', {
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+    expect(result).toEqual({ id: 'fallback-file', fellBack: true });
+    expect(posts).toHaveLength(2);
+    expect(posts[1].parents).toBeUndefined();
   });
 
   it('menolak tanpa token dan menerjemahkan 403', async () => {
