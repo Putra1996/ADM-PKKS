@@ -235,7 +235,9 @@ export function Drive({ navigate, onOpenDoc }: { navigate: (path: string) => voi
             </li>
             <li>
               <strong>Ambil API key.</strong> Buka Google Cloud Console → APIs &amp; Services → Credentials → Create
-              API key → aktifkan “Google Drive API” pada Library.
+              API key → aktifkan “Google Drive API” pada Library. Memakai akun belajar.id? Lihat berkas
+              <span className="mono"> docs/api-google-drive-akun-belajar-id.md</span> di repositori — akun
+              sekolah sering diblokir admin domain untuk membuka Cloud Console.
             </li>
             <li>
               <strong>Tempel tautan folder.</strong> Salin tautan folder (https://drive.google.com/drive/folders/…)
