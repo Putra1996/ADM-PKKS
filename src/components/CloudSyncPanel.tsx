@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { Icon } from './ui/Icon';
 import { useToast } from './ui/Toast';
 import { useStore } from '../state/store';
@@ -15,6 +15,13 @@ import {
 } from '../lib/cloud';
 import { DRIVE_WRITE_SCOPE, requestDriveToken } from '../lib/googleAuth';
 import { useCopy } from '../lib/hooks';
+import {
+  builtinStatus,
+  dismissBuiltin,
+  restoreBuiltin,
+  subscribeBuiltin,
+  type BuiltinStatus,
+} from '../lib/builtinArchive';
 
 const PROVIDER_LABEL: Record<CloudProvider, string> = {
   none: 'Hanya perangkat ini',
@@ -113,6 +120,8 @@ export function CloudSyncPanel() {
   const [mirrorKey, setMirrorKey] = useState(initialMirror?.key ?? '');
   const [mirrorFolder, setMirrorFolder] = useState(initialMirror?.folderId ?? '');
   const [snippet, setSnippet] = useState<'worker' | 'php'>('worker');
+  const builtin = useSyncExternalStore(subscribeBuiltin, builtinStatus, builtinStatus);
+  const builtinUsed = builtin.ready && cloud.storeCount === 0;
 
   const normalizeLocation = (value: string): string => {
     const raw = value.trim();
@@ -249,9 +258,24 @@ export function CloudSyncPanel() {
         Arsip bersama (database)
       </h2>
       <p className="tiny" style={{ marginBottom: 14 }}>
-        Agar pengawas atau guru lain yang membuka tautan sekolah melihat arsip yang sama, simpan arsip ke Drive atau
-        database. Tanpa ini data hanya ada di peramban perangkat ini.
+        Arsip sekolah tersimpan online di alamat situs ini, jadi HP pengawas yang membuka tautan sekolah langsung
+        melihat arsip yang sama tanpa mengatur apa pun. Ingin memakai Drive atau database sekolah sendiri? Pilih di
+        “Jenis penyimpanan” di bawah.
       </p>
+
+      <BuiltinStatusRow
+        status={builtin}
+        active={builtinUsed}
+        onToggle={() => {
+          if (builtinUsed) {
+            dismissBuiltin();
+            toast.toast('Arsip online dimatikan. Data lokal tetap ada.');
+          } else {
+            restoreBuiltin();
+            toast.toast('Arsip online diaktifkan lagi.');
+          }
+        }}
+      />
 
       <div
         className={`sync-status is-${cloud.connected ? (cloud.status === 'error' ? 'error' : 'ok') : 'off'}`}
@@ -556,5 +580,57 @@ export function CloudSyncPanel() {
         </ul>
       )}
     </section>
+  );
+}
+
+/**
+ * Status arsip online bawaan.
+ *
+ * Tujuannya jujur dan jelas: pengguna harus tahu apakah arsipnya sudah
+ * tersimpan online, di mana, dan apakah perangkat lain akan melihatnya.
+ */
+function BuiltinStatusRow({
+  status,
+  active,
+  onToggle,
+}: {
+  status: BuiltinStatus;
+  active: boolean;
+  onToggle: () => void;
+}) {
+  if (!status.ready) {
+    return (
+      <div className="sync-status is-off" role="status">
+        <Icon name="info" size={15} />
+        <div>
+          <strong>Arsip online belum tersedia</strong>
+          <p className="tiny">
+            Alamat ini belum punya penyimpanan online, jadi arsip hanya ada di perangkat ini. Isi “Jenis penyimpanan”
+            di bawah (Drive atau database sekolah) agar perangkat lain melihat arsip yang sama.
+          </p>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="sync-status is-ok" role="status">
+      <Icon name="database" size={15} />
+      <div>
+        <strong>Arsip online aktif</strong>
+        <p className="tiny">
+          {status.exists
+            ? `Arsip sekolah tersimpan online${status.sekolah ? ` (${status.sekolah})` : ''}${
+                status.dokumen !== undefined ? ` · ${status.dokumen} dokumen` : ''
+              }. HP atau laptop lain yang membuka tautan sekolah membaca arsip ini otomatis.`
+            : 'Perubahan pertama akan langsung tersimpan online dan terbaca di perangkat lain yang membuka tautan sekolah.'}
+          {status.mode === 'sementara'
+            ? ' Catatan: penyimpanan sementara — minta admin memasang Blob agar permanen.'
+            : ''}
+        </p>
+        <button type="button" className="link-btn" onClick={onToggle}>
+          {active ? 'Matikan arsip online' : 'Aktifkan arsip online'}
+        </button>
+      </div>
+    </div>
   );
 }

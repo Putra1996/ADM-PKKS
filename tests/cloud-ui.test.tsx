@@ -7,6 +7,7 @@ import { ToastProvider } from '../src/components/ui/Toast';
 import { defaultState } from '../src/state/seed';
 import { saveCloudConfig, saveSyncToken } from '../src/lib/cloud';
 import { resetCloudSync } from '../src/state/useCloudSync';
+import { resetBuiltin } from '../src/lib/builtinArchive';
 
 vi.mock('../src/components/PdfBook', () => ({ PdfBook: () => <div data-testid="pdf-stub" /> }));
 
@@ -33,11 +34,16 @@ function renderApp(hash = '#/arsip') {
 beforeEach(() => {
   localStorage.clear();
   resetCloudSync();
+  resetBuiltin();
+  // Bawaannya: alamat ini tidak punya arsip online (situlah gunanya Drive /
+  // database di panel ini). Tes khusus arsip online menimpanya sendiri.
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 404 })));
   window.location.hash = '#/';
 });
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  resetBuiltin();
 });
 
 describe('Arsip bersama untuk pengawas', () => {
@@ -73,16 +79,35 @@ describe('Arsip bersama untuk pengawas', () => {
   });
 
   it('tidak menimpa suntingan lokal yang belum dipublikasikan', async () => {
-    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ state: SCHOOL_STATE }), { status: 200 }));
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) =>
+      new Response(JSON.stringify({ state: SCHOOL_STATE }), { status: 200 }),
+    );
     vi.stubGlobal('fetch', fetchMock);
-    localStorage.setItem('adm-pkks:state', JSON.stringify({ ...defaultState(), onboarded: true }));
+    // Arsip contoh saja dianggap belum diisi; yang dilindungi adalah dokumen
+    // yang benar-benar ditambahkan pengguna di perangkat ini.
+    const edited = {
+      ...defaultState(),
+      onboarded: true,
+      docs: [
+        ...defaultState().docs,
+        {
+          ...defaultState().docs[0],
+          id: 'doc-lokal',
+          title: 'Dokumen lokal belum dikirim',
+          source: 'manual' as const,
+        },
+      ],
+    };
+    localStorage.setItem('adm-pkks:state', JSON.stringify(edited));
     saveCloudConfig({ provider: 'generic', location: 'https://arsip.sekolah.sch.id/api' });
 
     renderApp('#/arsip');
     await act(async () => {
       await new Promise((r) => setTimeout(r, 300));
     });
-    expect(fetchMock).not.toHaveBeenCalled();
+    // Hanya pemeriksaan arsip online yang boleh jalan — arsip lokal tidak ditimpa.
+    const shared = fetchMock.mock.calls.filter((c) => String(c[0]).includes('arsip.sekolah.sch.id'));
+    expect(shared).toHaveLength(0);
     expect(screen.queryByText('SKP Kepala Sekolah 2026')).not.toBeInTheDocument();
   });
 
@@ -96,7 +121,9 @@ describe('Arsip bersama untuk pengawas', () => {
     await screen.findByRole('heading', { name: /Atur arsip Anda/i });
 
     const panel = (await screen.findByRole('heading', { name: /Arsip bersama \(database\)/i })).closest('section')!;
-    expect(within(panel).getByRole('status').textContent).toMatch(/Google|Database|perangkat ini/);
+    expect(
+      within(panel).getAllByRole('status').map((el) => el.textContent).join(' '),
+    ).toMatch(/Google|Database|perangkat ini/);
 
     await user.click(within(panel).getByRole('button', { name: /Simpan ke penyimpanan/i }));
     // The upload may follow the boot-time read, so look for the write itself.
@@ -110,7 +137,9 @@ describe('Arsip bersama untuk pengawas', () => {
   it('menjelaskan bahwa tanpa penyimpanan bersama data hanya ada di perangkat ini', async () => {
     renderApp('#/pengaturan?tab=data');
     const panel = (await screen.findByRole('heading', { name: /Arsip bersama \(database\)/i })).closest('section')!;
-    expect(within(panel).getByRole('status').textContent).toMatch(/data hanya tersimpan di perangkat ini/i);
+    expect(
+      within(panel).getAllByRole('status').map((el) => el.textContent).join(' '),
+    ).toMatch(/data hanya tersimpan di perangkat ini/i);
     expect(
       within(panel).getByRole('button', { name: /Muat dari penyimpanan/i }),
     ).toBeDisabled();
@@ -250,7 +279,9 @@ describe('Dua penyimpanan aktif sekaligus', () => {
     });
 
     // The status line and the list both show the two stores.
-    await waitFor(() => expect(within(panel).getByRole('status').textContent).toMatch(/2 salinan/i));
+    await waitFor(() =>
+      expect(within(panel).getAllByRole('status').map((el) => el.textContent).join(' ')).toMatch(/2 salinan/i),
+    );
     expect(within(panel).getByLabelText(/Penyimpanan aktif/i).textContent).toMatch(/Google Drive/);
     expect(within(panel).getByLabelText(/Penyimpanan aktif/i).textContent).toMatch(/Database/);
 

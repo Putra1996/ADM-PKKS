@@ -413,13 +413,21 @@ export function getSyncOrigin(): SyncOrigin | null {
  * kosong/percobaan karena konfigurasi penyimpanan hanya ada di peramban admin.
  */
 export interface ArchiveShareHint {
-  provider: 'drive' | 'generic';
+  provider: 'drive' | 'generic' | 'bawaan';
   location: string;
   key?: string;
 }
 
+/**
+ * Alamat arsip yang harus ikut di tautan/QR.
+ *
+ * Bila admin belum menyiapkan toko sendiri, tautan menunjuk arsip online bawaan
+ * (`?arsip=bawaan`) sehingga HP pengawas tidak perlu mengatur apa pun.
+ */
 export function archiveShareHint(config: CloudConfig): ArchiveShareHint | null {
-  if (config.provider === 'none' || !config.location.trim()) return null;
+  if (config.provider === 'none' || !config.location.trim()) {
+    return { provider: 'bawaan', location: 'builtin' };
+  }
   return {
     provider: config.provider,
     location: config.location.trim(),
