@@ -21,24 +21,46 @@ apabila folder sekolah tidak boleh dibagikan publik.
 
 ---
 
-## Langkah 0 — Cek dulu apakah akun belajar.id boleh membuka Cloud Console
+## Langkah 0 — Pastikan Cloud Console bisa dibuka
 
 1. Buka <https://console.cloud.google.com> di jendela **incognito** (agar tidak memakai akun Gmail pribadi).
 2. Masuk dengan akun belajar.id.
 
-Hasil yang mungkin muncul:
+### Kalau muncul "Google Cloud access blocked" (wajib 2SV)
 
-- **Bisa masuk dan tombol "Create project" aktif** → lanjut ke Langkah 1.
+Sejak **20 Oktober 2026** Google menolak membuka Cloud Console bagi akun Cloud Identity/Workspace
+(non-SSO) yang **belum mengaktifkan verifikasi 2 langkah (2SV)**. Ini bukan error aplikasi, dan bukan
+sesuatu yang bisa dilewati dari sisi ADM PKKS. Ada tiga jalan keluar:
+
+| Pilihan | Caranya | Cocok untuk |
+| --- | --- | --- |
+| **A. Aktifkan 2SV sendiri** (paling cepat) | Buka <https://myaccount.google.com/signinoptions/twosv> dengan akun belajar.id → **Turn on 2-Step Verification** → pakai aplikasi Authenticator atau kode SMS → simpan **backup codes** → tunggu ± beberapa menit → muat ulang Cloud Console | Guru/operator yang *diizinkan* menyalakan 2SV |
+| **B. Minta admin domain** | Super admin: *Admin console → Security → Authentication → 2-step verification* → centang **Allow users to turn on 2-Step Verification** → **Save**. Bila perlu, set **Enforcement** ke *On* untuk OU guru. Setelah itu guru mengulang pilihan A | Ketika halaman 2SV akun menampilkan pesan *"Your organization doesn't allow..."* / `MFA_ELIGIBILITY_INELIGIBLE` |
+| **C. Lewati Cloud Console sama sekali** | Buat kredensial dari akun Gmail pribadi (tetap bisa membaca folder Drive sekolah), atau pakai **Database (Worker/PHP)** di *Pengaturan → Data & cadangan* | Ketika admin sekolah/dinas tidak bisa dihubungi |
+
+Catatan teknis untuk admin:
+
+- Penegakan 2SV berlaku untuk **Cloud Console & Firebase Console**, tidak memengaruhi Gmail/Drive/Classroom.
+- Organisasi Cloud Identity non-SSO yang dibuat sebelum 3 Agustus 2026 masih dapat **perpanjangan sekali
+  selama 90 hari**: Cloud Console → **Organizations** → pilih organisasi → **Extend by 90 days**.
+- Kebijakan 2SV Workspace yang sudah *enforced* oleh admin domain otomatis **diakui** oleh Google Cloud.
+- Bila akun sudah mengaktifkan 2SV tetapi Console tetap memblokir (kasus "2SV sudah aktif tapi tetap
+  diblokir"), lakukan verifikasi ulang di perangkat/jaringan yang biasa dipakai, lalu coba lagi beberapa
+  menit kemudian; kalau tetap gagal, gunakan pilihan B/C.
+
+### Kalau muncul pesan lain
+
 - **Halaman kosong / project gagal dibuat** → layanan *Google Cloud* untuk domain sekolah dimatikan oleh
   admin Google Workspace dinas/sekolah. Hanya **super admin** domain yang bisa menyalakan:
   *Admin console → Apps → Additional Google services → Google Cloud → On for everyone*.
-  Praktisnya: ajukan ke admin dinas, atau pakai akun Gmail pribadi (Langkah alternatif di bawah).
+  Praktisnya: ajukan ke admin dinas, atau pakai akun Gmail pribadi (lihat bagian alternatif di bawah).
 - **"You don't have permission"** → akun belajar.id hanya diberi akses Workspace biasa, bukan Cloud.
   Sama seperti di atas: minta admin, atau pakai akun Gmail pribadi.
+- **Bisa masuk dan tombol "Create project" aktif** → lanjut ke Langkah 1.
 
-> Catatan penting: banyak domain belajar.id menonaktifkan Cloud Console untuk guru/siswa karena alasan
-> keamanan. Kalau demikian, **tidak ada pengaturan di aplikasi yang bisa mengakalinya** — tetap butuh
-> persetujuan admin domain.
+> Catatan penting: banyak domain belajar.id membatasi Cloud Console untuk guru/siswa (2SV, Google Cloud
+> dimatikan, atau tanpa izin). Kalau demikian, **tidak ada pengaturan di aplikasi yang bisa mengakalinya** —
+> tetap butuh 2SV aktif atau persetujuan admin domain.
 
 ---
 
@@ -138,6 +160,7 @@ Pilihan yang sah, urut dari paling mudah:
 | `403 insufficientPermissions` saat menyimpan | Token hanya `drive.readonly` | Hubungkan ulang setelah scope `drive.file` ditambahkan di *Data Access* |
 | `Access blocked: … has not completed the verification process` | App *External* masih *Testing* dan akun belum jadi test user | Tambahkan akun sebagai **Test users**, atau **Publish app** |
 | `redirect_uri_mismatch` | Ada isi di *Authorized redirect URIs* | Kosongkan; aplikasi ini tidak memakai redirect |
+| **Google Cloud access blocked** (2SV) | Akun belum mengaktifkan verifikasi 2 langkah, atau kebijakan domain melarang | Aktifkan 2SV di <https://myaccount.google.com/signinoptions/twosv>; bila diblokir domain, minta admin menyalakan *Allow users to turn on 2-Step Verification* |
 | `idpiframe_initialization_failed` | Cookie pihak ketiga diblokir / origin tidak terdaftar | Tambahkan origin persis (`https://` tanpa garis miring di akhir), izinkan cookie |
 | Menu Drive kosong padahal folder berisi | Folder tidak dibagikan atau API key dibatasi | Ulangi Langkah 4, cek *Share → Anyone with the link* |
 
