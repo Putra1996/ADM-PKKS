@@ -190,18 +190,26 @@ export function CloudSyncPanel() {
       setToken(result.accessToken);
       cloud.saveToken(result.accessToken);
       setBusy('create');
-      const id = await ensureDriveArchive(result.accessToken, folderId.trim() || undefined);
+      const created = await ensureDriveArchive(result.accessToken, folderId.trim() || undefined);
+      const id = created.id;
       setLocation(id);
       setProvider('drive');
+      // Folder tujuan salah/asing: berkas dibuat di folder utama Drive, jadi
+      // field folder dikosongkan agar klik berikutnya tidak mengulang galat 404.
+      if (created.fellBack) setFolderId('');
       cloud.saveConfig({
         provider: 'drive',
         location: id,
         key: key.trim() || undefined,
-        folderId: folderId.trim() || undefined,
+        folderId: created.fellBack ? undefined : folderId.trim() || undefined,
         autoSync,
       });
       await cloud.push(state);
-      toast.success(`Akun terhubung. Berkas ${ARCHIVE_FILE_NAME} dibuat dan arsip langsung disimpan.`);
+      toast.success(
+        created.fellBack
+          ? `Akun terhubung. Folder tujuan tidak dapat ditulis, jadi berkas ${ARCHIVE_FILE_NAME} dibuat di folder utama Drive dan arsip langsung disimpan.`
+          : `Akun terhubung. Berkas ${ARCHIVE_FILE_NAME} dibuat dan arsip langsung disimpan.`,
+      );
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Gagal menghubungkan Google Drive.');
     } finally {
