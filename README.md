@@ -55,7 +55,13 @@ Persyaratan: Node.js ≥ 20.
 4. Pilih berkas dari daftar dan tekan **Impor ke arsip**.
 
 > Panduan langkah-demi-langkah untuk akun **belajar.id** (termasuk bila Cloud Console diblokir
-> admin domain sekolah): [`docs/api-google-drive-akun-belajar-id.md`](docs/api-google-drive-akun-belajar-id.md).
+> admin domain sekolah atau wajib 2SV yang dilarang kebijakan domain):
+> [`docs/api-google-drive-akun-belajar-id.md`](docs/api-google-drive-akun-belajar-id.md).
+>
+> Tidak bisa memakai Google Cloud sama sekali? Arsip bersama tetap jalan lewat
+> **Worker arsip sekolah** — [`docs/worker-arsip-sekolah.js`](docs/worker-arsip-sekolah.js) (Cloudflare,
+> 5 menit) atau [`docs/server-arsip-sekolah.mjs`](docs/server-arsip-sekolah.mjs) (Node). Pasang, lalu isi
+> alamatnya di *Pengaturan → Data & cadangan → Penyimpanan bersama → Database / API sendiri*.
 
 **Folder privat (opsional):** buat *OAuth Client ID* (Web application), tambahkan alamat
 website ke **Authorized JavaScript origins**, isi Client ID di menu Drive, lalu tekan

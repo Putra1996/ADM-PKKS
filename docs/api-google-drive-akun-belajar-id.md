@@ -34,9 +34,13 @@ sesuatu yang bisa dilewati dari sisi ADM PKKS. Ada tiga jalan keluar:
 
 | Pilihan | Caranya | Cocok untuk |
 | --- | --- | --- |
-| **A. Aktifkan 2SV sendiri** (paling cepat) | Buka <https://myaccount.google.com/signinoptions/twosv> dengan akun belajar.id → **Turn on 2-Step Verification** → pakai aplikasi Authenticator atau kode SMS → simpan **backup codes** → tunggu ± beberapa menit → muat ulang Cloud Console | Guru/operator yang *diizinkan* menyalakan 2SV |
-| **B. Minta admin domain** | Super admin: *Admin console → Security → Authentication → 2-step verification* → centang **Allow users to turn on 2-Step Verification** → **Save**. Bila perlu, set **Enforcement** ke *On* untuk OU guru. Setelah itu guru mengulang pilihan A | Ketika halaman 2SV akun menampilkan pesan *"Your organization doesn't allow..."* / `MFA_ELIGIBILITY_INELIGIBLE` |
-| **C. Lewati Cloud Console sama sekali** | Buat kredensial dari akun Gmail pribadi (tetap bisa membaca folder Drive sekolah), atau pakai **Database (Worker/PHP)** di *Pengaturan → Data & cadangan* | Ketika admin sekolah/dinas tidak bisa dihubungi |
+| **A. Minta admin domain** (jalur resmi) | Super admin membuka *Admin console → Security → Authentication → 2-step verification*, mencentang **Allow users to turn on 2-Step Verification**, lalu **Save**. Setelah itu guru menyalakan 2SV di <https://myaccount.google.com/signinoptions/twosv> dan menunggu beberapa menit | Ketika halaman menampilkan **"Verifikasi 2 Langkah tidak diizinkan untuk akun ini"** — artinya kebijakan domain yang memblokir, bukan akun Anda |
+| **B. Pakai arsip bersama tanpa Google Cloud** (bisa dikerjakan sendiri sekarang) | Pasang **Worker arsip** 5 menit: lihat [`worker-arsip-sekolah.js`](worker-arsip-sekolah.js) → lalu *Pengaturan → Data & cadangan → Penyimpanan bersama → Database / API sendiri*. Alternatif lain: `docs/server-arsip-sekolah.mjs` (Node) atau snippet PHP di aplikasi | Ingin arsip sekolah terbaca pengawas hari ini, tanpa menunggu admin |
+| **C. Kredensial dari akun Gmail pribadi** | Buat project + API key/Client ID dari akun Gmail pribadi; folder Drive sekolah tetap terbaca karena dibagikan "siapa saja dengan link" | Ingin tetap memakai Google Drive dan punya akun Gmail sendiri |
+
+> **Kondisi di lapangan:** bila halaman 2SV menampilkan *"Verifikasi 2 Langkah tidak diizinkan untuk akun
+> ini"*, opsi A adalah satu-satunya cara memakai Google Cloud dengan akun belajar.id — 2SV **tidak bisa**
+> dinyalakan sendiri. Selama itu belum dibuka admin, gunakan opsi **B** agar arsip sekolah tetap jalan.
 
 Catatan teknis untuk admin:
 
@@ -137,7 +141,26 @@ dibuat aplikasi sendiri** (scope `drive.file`, paling aman).
 
 ## Kalau akun belajar.id tidak diizinkan membuka Cloud Console
 
-Pilihan yang sah, urut dari paling mudah:
+**Paling cepat (tanpa menunggu siapa pun): pasang Worker arsip sekolah.**
+
+1. Buka <https://dash.cloudflare.com> → **Workers & Pages → Create → Worker** → beri nama
+   `arsip-sdn-klumprit-04` → **Deploy**.
+2. **Edit code** → tempel seluruh isi `docs/worker-arsip-sekolah.js` → **Deploy**.
+3. **Settings → Variables and Secrets**:
+   - **KV namespace binding**: Variable name `ARSIP` → pilih/buat namespace.
+   - **Secret** `SECRET`: kunci rahasia panjang (mis. `openssl rand -hex 24`).
+   - Opsional **Variable** `NAMA_SEKOLAH` = `SD Negeri Klumprit 04`.
+4. Salin alamat Worker (`https://arsip-….workers.dev`). Buka di peramban untuk melihat **panel arsip**
+   (jumlah dokumen, waktu simpan, tombol unduh cadangan) — tautan ini yang bisa dikirim ke pengawas.
+5. Di aplikasi: **Pengaturan → Data & cadangan → Penyimpanan bersama** → Penyedia
+   **Database / API sendiri** → Alamat = URL Worker → Kunci akses = `SECRET` → **Simpan** →
+   **Simpan ke penyimpanan bersama**. Buka di perangkat lain: arsip yang sama langsung tampil.
+
+Protokolnya identik dengan opsi database di aplikasi (`GET ?kelas=<key>`, `PUT` + header
+`X-Archive-Key`), sehingga tidak ada perubahan kode aplikasi. Alternatif server sendiri:
+`docs/server-arsip-sekolah.mjs` (Node, jalankan dengan `ARSIP_SECRET=… node docs/server-arsip-sekolah.mjs`).
+
+Pilihan lain yang sah, urut dari paling mudah:
 
 1. **Minta admin domain** menyalakan *Apps → Additional Google services → Google Cloud* untuk OU guru, atau
    meminta admin membuatkan project + API key/Client ID untuk sekolah.
