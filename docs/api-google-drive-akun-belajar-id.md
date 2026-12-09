@@ -38,6 +38,53 @@ sesuatu yang bisa dilewati dari sisi ADM PKKS. Ada tiga jalan keluar:
 | **B. Pakai arsip bersama tanpa Google Cloud** (bisa dikerjakan sendiri sekarang) | Pasang **Worker arsip** 5 menit: lihat [`worker-arsip-sekolah.js`](worker-arsip-sekolah.js) → lalu *Pengaturan → Data & cadangan → Penyimpanan bersama → Database / API sendiri*. Alternatif lain: `docs/server-arsip-sekolah.mjs` (Node) atau snippet PHP di aplikasi | Ingin arsip sekolah terbaca pengawas hari ini, tanpa menunggu admin |
 | **C. Kredensial dari akun Gmail pribadi** | Buat project + API key/Client ID dari akun Gmail pribadi; folder Drive sekolah tetap terbaca karena dibagikan "siapa saja dengan link" | Ingin tetap memakai Google Drive dan punya akun Gmail sendiri |
 
+### Kalau memakai akun Google lain (mis. Gmail pribadi) — berhasil sampai "New Project"
+
+Layar **New Project** yang muncul (dengan peringatan *"You have 11 projects remaining in your quota"*) berarti
+akun itu **sudah boleh** membuat project. Lanjut seperti ini:
+
+1. **Project name**: `ADM PKKS Sekolah` (abaikan Project ID otomatis, mis. `red-button-517202-p2`).
+2. **Parent resource**: biarkan **No organization** → **Create** → tunggu beberapa detik sampai nama project
+   muncul di dropdown paling atas. **Pastikan project baru itu yang terpilih** — sering kali Console kembali
+   ke project lama (mis. *Default Gemini Project*), dan API key yang dibuat jadi milik project yang salah.
+3. **Aktifkan API** — buka <https://console.cloud.google.com/apis/library/drive.googleapis.com> →
+   **Enable**. Tunggu sampai status berubah menjadi *API Enabled*.
+4. **Buat API key** — <https://console.cloud.google.com/apis/credentials> → **Create credentials → API key**
+   → salin `AIza…` → **Edit API key** → *API restrictions*: **Google Drive API**;
+   *Application restrictions*: **Websites** → tambahkan
+   `https://adm-pkks.vercel.app/*` dan (opsional untuk uji lokal) `http://localhost:5173/*` → **Save**.
+   Propagasi pembatasan bisa 1–5 menit; kalau langsung gagal, tunggu lalu coba lagi.
+5. **Folder Drive** — folder bisa milik akun belajar.id, tidak harus akun pembuat API key:
+   *Bagikan → General access → Anyone with the link → Viewer* → **Copy link**
+   (`https://drive.google.com/drive/folders/…`).
+6. **Di aplikasi** — menu **Drive** → tempel **API key** + **tautan folder** → **Simpan & lanjut** →
+   pilih berkas → **Impor ke arsip**. Uji juga dari perangkat lain / mode incognito untuk memastikan arsip
+   terbaca.
+
+**Kalau ingin arsip tersimpan otomatis ke Drive (bukan hanya impor),** OAuth Client ID pada akun Gmail
+pribadi tetap bisa dipakai — yang penting akun yang menekan "Hubungkan akun Google" adalah akun yang punya
+akses ke folder arsip:
+
+- **Google Auth Platform → Get started**: *App name* `ADM PKKS`, *Audience* **External**,
+  tambahkan akun Gmail pembuat sebagai **Test users** (atau **Publish app** agar token tidak kedaluwarsa
+  7 hari) → simpan.
+- **Data Access** → tambahkan `…/auth/drive.file` (+ `…/auth/drive.readonly` bila arsip berada di folder
+  yang dibuat manual) → **Update → Save**.
+- **Clients → Create client → Web application** → *Authorized JavaScript origins*:
+  `https://adm-pkks.vercel.app` (+ `http://localhost:5173`) → **Create** → salin **Client ID**
+  (`…apps.googleusercontent.com`). **Redirect URI dikosongkan.** Client *secret* tidak dipakai.
+- Tempel Client ID di **Pengaturan → Data & cadangan → Penyimpanan bersama** (penyedia *Google Drive*),
+  tekan **Hubungkan akun Google** → **Izinkan**. Bila muncul *"Google belum memverifikasi aplikasi ini"* →
+  **Advanced → Go to ADM PKKS (unsafe)** — normal untuk aplikasi buatan sendiri.
+
+> **Peringatan kuota project.** Akun itu menyisakan **11 project**. Jangan membuat project baru setiap kali
+> mengulang langkah — pakai project yang sama. Kalau kuota habis: **Manage Quotas** → hapus project yang
+> tidak dipakai (*project → Settings → Shutdown*), atau minta kenaikan kuota.
+>
+> **Catatan kepemilikan.** Kredensial menempel pada akun pembuatnya. Simpan Client ID/API key di catatan
+> sekolah, jangan hanya di peramban satu komputer; bila akun pembuat tidak lagi dipakai, buat kredensial
+> baru di project yang sama.
+
 > **Kondisi di lapangan:** bila halaman 2SV menampilkan *"Verifikasi 2 Langkah tidak diizinkan untuk akun
 > ini"*, opsi A adalah satu-satunya cara memakai Google Cloud dengan akun belajar.id — 2SV **tidak bisa**
 > dinyalakan sendiri. Selama itu belum dibuka admin, gunakan opsi **B** agar arsip sekolah tetap jalan.
