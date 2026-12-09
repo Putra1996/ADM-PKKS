@@ -11,7 +11,20 @@ import { PERIODE_OPTIONS } from '../lib/types';
 import { readJson, writeJson, STORAGE_KEYS } from '../lib/storage';
 import { identityOf, mergeIdentity, type Identity } from './identity';
 
-export const STATE_VERSION = 3;
+/**
+ * Versi skema data.
+ *
+ * Naik ke 4 saat data contoh diganti total dengan data SD Negeri Klumprit 04:
+ * peningkatan versi membuat perangkat yang masih menyimpan data contoh sekolah
+ * lama dimigrasi ulang, bukan menampilkan sisa data Cilacap-SMP.
+ */
+export const STATE_VERSION = 4;
+
+/** Id guru dari data contoh lama (SMP Negeri 2 Cilacap) — dipakai saat migrasi. */
+const LEGACY_SEED_TEACHER_IDS = new Set(['t-bambang', 't-rina', 't-sri', 't-hadi']);
+
+/** Nama sekolah pada data contoh lama; tidak boleh muncul lagi di aplikasi. */
+const LEGACY_SCHOOL_NAME = 'SMP Negeri 2 Cilacap';
 
 const day = 24 * 60 * 60 * 1000;
 const now = Date.now();
@@ -32,7 +45,7 @@ export const TEACHERS: Teacher[] = [
   { id: 't-julaihah', name: 'Siti Julaihah', nip: '', subject: 'Guru Kelas', role: 'Guru Kelas' },
   { id: 't-sarikun', name: 'Sarikun', nip: '', subject: 'Guru Penjasorkes', role: 'Guru Mata Pelajaran' },
   { id: 't-pura', name: 'Pura Hutama Putra', nip: '', subject: 'Guru Kelas', role: 'Guru Kelas' },
-  { id: 't-meliana', name: 'Meliana Lu`lu`atun Dewi', nip: '', subject: 'Guru Kelas', role: 'Guru Kelas' },
+  { id: 't-meliana', name: "Meliana Lu'lu'atun Dewi", nip: '', subject: 'Guru Kelas', role: 'Guru Kelas' },
 ];
 
 export const DEFAULT_PROFILE: Profile = {
@@ -236,19 +249,33 @@ export function isAppState(value: unknown): value is AppState {
 /** Merge a persisted payload with defaults so new fields never come back undefined. */
 export function migrate(raw: AppState): AppState {
   const fresh = defaultState();
+  const fromLegacySeed = Number(raw.version) < 4;
+  // Arsip contoh lama tidak dipaksakan ke sekolah ini: dokumen contoh sekolah
+  // lain dibuang, sedangkan dokumen yang benar-benar diunggah pengguna dipertahankan.
+  const keepDoc = (d: DocumentItem) =>
+    !fromLegacySeed || (d.source !== 'sample' && !LEGACY_SEED_TEACHER_IDS.has(d.teacherId));
+  const docs = (Array.isArray(raw.docs) ? raw.docs : []).filter(keepDoc);
+  const rawTeachers = Array.isArray(raw.teachers) ? raw.teachers : null;
+  const teachers = rawTeachers
+    ? rawTeachers.filter((t) => !(fromLegacySeed && LEGACY_SEED_TEACHER_IDS.has(t.id)))
+    : fresh.teachers;
+  const profile = { ...fresh.profile, ...raw.profile };
+  if (fromLegacySeed && profile.schoolName?.trim() === LEGACY_SCHOOL_NAME) {
+    profile.schoolName = fresh.profile.schoolName;
+    profile.npsn = fresh.profile.npsn;
+  }
   return {
     ...fresh,
     ...raw,
     version: STATE_VERSION,
-    profile: { ...fresh.profile, ...raw.profile },
+    profile,
     settings: { ...fresh.settings, ...raw.settings },
     drive: { ...fresh.drive, ...(raw.drive ?? {}) },
     // An empty list is a real choice (all teachers deleted) — only a missing or
     // malformed list falls back to the defaults.
-    teachers: Array.isArray(raw.teachers) ? raw.teachers : fresh.teachers,
+    teachers,
     activity: Array.isArray(raw.activity) ? raw.activity.slice(0, 60) : [],
-    docs: (raw.docs ?? []).map((d) => {
-      const teachers = Array.isArray(raw.teachers) ? raw.teachers : fresh.teachers;
+    docs: docs.map((d) => {
       const owner = d.teacherName?.trim() || teachers.find((t) => t.id === d.teacherId)?.name;
       return {
         ...d,

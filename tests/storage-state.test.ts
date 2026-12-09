@@ -88,6 +88,47 @@ describe('app state', () => {
     expect(Array.isArray(migrated.docs[0].tags)).toBe(true);
   });
 
+  it('membuang sisa data contoh SMP lama saat perangkat masih menyimpannya', () => {
+    // Perangkat yang pernah membuka versi lama: data contoh SMP + guru lamanya.
+    const stale = {
+      ...defaultState(),
+      version: 3,
+      profile: { ...defaultState().profile, schoolName: 'SMP Negeri 2 Cilacap', npsn: '20301234' },
+      teachers: [
+        { id: 't-bambang', name: 'Drs. Bambang Prasetyo, M.Pd.', nip: '1', subject: 'Matematika', role: 'Kepala Sekolah' },
+        { id: 't-rina', name: 'Rina Kusumawardani, S.Pd.', nip: '2', subject: 'IPA', role: 'Guru' },
+        { id: 't-kepsek-baru', name: 'Aswadi', nip: '', subject: 'Kepala Sekolah', role: 'Kepala Sekolah' },
+      ],
+      docs: [
+        { id: 'sample-2', title: 'Panduan Observasi Kelas', category: 'Praktik Kinerja', kind: 'pdf', description: 'x', tags: [], teacherId: 't-rina', periode: '2026 - Semester 1', source: 'sample', favorite: false, pinned: false, views: 0, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), url: '/sample/x.pdf' },
+        { id: 'local-9', title: 'SK Tugas Guru', category: 'Dokumen Akuntabilitas', kind: 'pdf', description: 'y', tags: [], teacherId: 't-kepsek-baru', periode: '2026 - Semester 1', source: 'local', favorite: false, pinned: false, views: 0, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), blobKey: 'blob-9' },
+      ],
+    } as never;
+
+    const migrated = migrate(stale);
+    // Identitas lama diganti identitas sekolah ini.
+    expect(migrated.profile.schoolName).toBe('SD Negeri Klumprit 04');
+    expect(migrated.profile.npsn).toBe('20301194');
+    // Guru contoh lama hilang, guru sekolah ini tetap.
+    expect(migrated.teachers.map((t) => t.id)).toEqual(['t-kepsek-baru']);
+    // Dokumen contoh sekolah lain dibuang, unggahan pengguna dipertahankan.
+    expect(migrated.docs.map((d) => d.id)).toEqual(['local-9']);
+    expect(migrated.version).toBe(STATE_VERSION);
+    expect(JSON.stringify(migrated)).not.toMatch(/SMP Negeri 2|Bambang|Rina Kusumawardani/);
+  });
+
+  it('tidak menyentuh data sekolah lain di perangkat yang sudah memakai versi baru', () => {
+    const own = {
+      ...defaultState(),
+      version: STATE_VERSION,
+      profile: { ...defaultState().profile, schoolName: 'SD Negeri Klumprit 04' },
+      docs: defaultState().docs,
+    };
+    const migrated = migrate(own as never);
+    expect(migrated.docs).toHaveLength(6);
+    expect(migrated.teachers).toHaveLength(9);
+  });
+
   it('saves and loads the state', () => {
     const state = { ...defaultState(), onboarded: true };
     state.docs = [1, 2].map((n) => ({
