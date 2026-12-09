@@ -312,6 +312,20 @@ export function CloudSyncPanel() {
                 <a href={driveArchiveLink(location)} target="_blank" rel="noreferrer noopener">
                   Buka berkas di Drive <Icon name="external" size={11} />
                 </a>
+                {' · '}
+                {/* ID ini yang harus dimasukkan di perangkat lain (bukan ID folder). */}
+                <button
+                  type="button"
+                  className="link-btn"
+                  onClick={async () => {
+                    const ok = await copy(location);
+                    toast[ok ? 'success' : 'error'](
+                      ok ? 'ID berkas arsip disalin. Tempel di perangkat lain.' : 'Gagal menyalin ID berkas.',
+                    );
+                  }}
+                >
+                  Salin ID berkas arsip
+                </button>
               </span>
             )}
           </label>
