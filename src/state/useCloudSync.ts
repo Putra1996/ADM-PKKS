@@ -17,6 +17,14 @@ import {
 } from '../lib/cloud';
 import { readJson, STORAGE_KEYS } from '../lib/storage';
 import { isAppState, migrate } from './seed';
+import {
+  builtinActive,
+  probeBuiltin,
+  pullShared,
+  pushShared,
+  resetBuiltin,
+  subscribeBuiltin,
+} from '../lib/builtinArchive';
 
 export type SyncStatus = 'idle' | 'loading' | 'saving' | 'ready' | 'error';
 
@@ -35,6 +43,8 @@ export interface CloudSyncApi {
   /** Timestamp of the archive currently on screen, when known. */
   savedAt: string;
   connected: boolean;
+  /** Perubahan dikirim otomatis (toko milik admin, atau arsip online bawaan). */
+  autoSync: boolean;
   /** How many stores (primary + mirror) receive the archive. */
   storeCount: number;
   /** Human description of the stores, e.g. "Drive + Database". */
@@ -136,17 +146,22 @@ function getSnapshot(): SyncState {
 export function resetCloudSync(): void {
   state = { config: EMPTY_CLOUD, token: '', status: 'idle', message: '', savedAt: '' };
   snapshotCache = null;
+  resetBuiltin();
   listeners.forEach((fn) => fn());
 }
 
 async function pull(opts: { silent?: boolean } = {}): Promise<AppState | null> {
   const current = loadCloudConfig();
-  if (current.provider === 'none' || !current.location.trim()) return null;
+  const hasStore = current.provider !== 'none' && Boolean(current.location.trim());
+  // Arsip online bawaan: dipakai bila admin belum menyiapkan penyimpanan sendiri.
+  if (!hasStore) await probeBuiltin();
+  if (!hasStore && !builtinActive()) return null;
   if (inFlight) return null;
   inFlight = true;
   if (!opts.silent) update({ status: 'loading' });
   try {
-    const snapshot = await fetchFromAnyStore(current);
+    const snapshot = hasStore ? await fetchFromAnyStore(current) : await pullShared();
+    if (!snapshot) throw new CloudError('Belum ada arsip online yang bisa dibaca.', 'not-found');
     cacheSnapshot(snapshot);
     const at = snapshot.savedAt || new Date().toISOString();
     setSyncOrigin({ kind: 'cloud', at });
@@ -166,8 +181,20 @@ async function pull(opts: { silent?: boolean } = {}): Promise<AppState | null> {
 async function push(next: AppState): Promise<boolean> {
   const current = loadCloudConfig();
   if (current.provider === 'none' || !current.location.trim()) {
-    update({ status: 'error', message: 'Atur penyimpanan bersama dulu.' });
-    return false;
+    // Tanpa penyimpanan pilihan admin, arsip tetap dikirim ke arsip online bawaan.
+    await probeBuiltin();
+    if (!builtinActive()) {
+      update({ status: 'error', message: 'Arsip online belum tersedia di alamat ini.' });
+      return false;
+    }
+    update({ status: 'saving' });
+    const ok = await pushShared(next);
+    update(
+      ok
+        ? { status: 'ready', message: '', savedAt: new Date().toISOString() }
+        : { status: 'error', message: 'Gagal menyimpan ke arsip online.' },
+    );
+    return ok;
   }
   update({ status: 'saving' });
   try {
@@ -232,7 +259,11 @@ function useCloudSyncImpl(): CloudSyncApi {
     update({ config: EMPTY_CLOUD, token: '', status: 'idle', message: '', savedAt: '' });
   }, []);
   const stores = storesOf(snapshot.config);
-  const connected = stores.length > 0;
+  // Arsip online bawaan membuat perangkat otomatis "tersambung" tanpa setting.
+  useSyncExternalStore(subscribeBuiltin, builtinActive, builtinActive);
+  const online = builtinActive();
+  const connected = stores.length > 0 || online;
+  const autoSync = stores.length > 0 ? Boolean(snapshot.config.autoSync) : online;
   return useMemo(
     () => ({
       config: snapshot.config,
@@ -241,14 +272,15 @@ function useCloudSyncImpl(): CloudSyncApi {
       message: snapshot.message,
       savedAt: snapshot.savedAt,
       connected,
+      autoSync,
       storeCount: stores.length,
-      storeLabel: stores.map((s) => LABEL[s.provider]).join(' + '),
+      storeLabel: stores.length > 0 ? stores.map((s) => LABEL[s.provider]).join(' + ') : online ? 'Arsip online' : '',
       saveConfig,
       saveToken,
       pull,
       push,
       forget,
     }),
-    [snapshot, connected, stores, saveConfig, saveToken, forget],
+    [snapshot, connected, autoSync, stores, saveConfig, saveToken, forget],
   );
 }

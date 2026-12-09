@@ -233,6 +233,21 @@ export function defaultState(): AppState {
   };
 }
 
+/**
+ * Apakah arsip lokal ini masih "belum pernah diisi".
+ *
+ * Perangkat baru (HP pengawas, jendela samaran) menyimpan arsip contoh pada
+ * pemakaian pertama. Tanpa pemeriksaan ini, perangkat tersebut dianggap punya
+ * editan lokal dan arsip sekolah tidak pernah diambil dari server.
+ */
+export function isPristine(state: AppState): boolean {
+  const sampleIds = new Set(sampleDocs().map((d) => d.id));
+  const docs = state.docs ?? [];
+  // Aktivitas contoh hanya berisi pembacaan; 'add'/'import' berarti sudah diisi.
+  const activityAsli = (state.activity ?? []).every((a) => a.kind === 'read' || a.kind === 'settings' || a.kind === 'qr');
+  return docs.every((d) => sampleIds.has(d.id)) && activityAsli && !state.profile.npsn?.includes('—');
+}
+
 export function isAppState(value: unknown): value is AppState {
   if (!value || typeof value !== 'object') return false;
   const v = value as Partial<AppState>;

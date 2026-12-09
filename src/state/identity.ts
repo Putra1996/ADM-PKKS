@@ -33,7 +33,7 @@ export interface Identity {
  * Shape: `?arsip=drive|generic&arsip_id=<berkas/URL>&arsip_kunci=<kunci>`.
  */
 export interface ArchiveHint {
-  provider: 'drive' | 'generic';
+  provider: 'drive' | 'generic' | 'bawaan';
   location: string;
   key?: string;
 }
@@ -45,8 +45,13 @@ export function withArchive(hash: string, hint?: ArchiveHint | null): string {
   const params = new URLSearchParams(rawQuery);
   if (!params.has('arsip')) {
     params.set('arsip', hint.provider);
-    params.set('arsip_id', hint.location.trim());
-    if (hint.provider === 'generic' && hint.key) params.set('arsip_kunci', hint.key);
+    if (hint.provider === 'bawaan') {
+      // Arsip online bawaan: lokasinya situs ini sendiri, tidak perlu ID.
+      if (hint.key) params.set('arsip_kunci', hint.key);
+    } else {
+      params.set('arsip_id', hint.location.trim());
+      if (hint.provider === 'generic' && hint.key) params.set('arsip_kunci', hint.key);
+    }
   }
   const query = params.toString();
   return query ? `${path}?${query}` : path;
@@ -54,6 +59,10 @@ export function withArchive(hash: string, hint?: ArchiveHint | null): string {
 
 /** Baca alamat penyimpanan bersama dari tautan hasil pindai. */
 export function archiveFromQuery(query: Record<string, string>): ArchiveHint | undefined {
+  // `?arsip=bawaan` = pakai arsip online milik situs ini (tanpa ID/ token).
+  if (query.arsip === 'bawaan') {
+    return { provider: 'bawaan', location: 'builtin', key: query.arsip_kunci?.trim() || undefined };
+  }
   const provider = query.arsip === 'drive' ? 'drive' : query.arsip === 'generic' ? 'generic' : null;
   const location = (query.arsip_id ?? '').trim();
   if (!provider || !location) return undefined;

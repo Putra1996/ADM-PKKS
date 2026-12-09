@@ -33,15 +33,11 @@ export function WelcomeCard({
           <Icon name={connected ? 'check' : 'database'} size={18} />
         </span>
         <div>
-          <strong>
-            {connected
-              ? 'Arsip bersama sudah aktif'
-              : 'Agar perangkat lain melihat arsip yang sama'}
-          </strong>
+          <strong>{connected ? 'Arsip online sudah aktif' : 'Arsip belum tersimpan online'}</strong>
           <p className="tiny">
             {connected
-              ? 'Isi arsip di sini akan tersimpan ke penyimpanan bersama dan terbaca di HP, laptop, maupun oleh pengawas.'
-              : 'Selama penyimpanan bersama belum diatur, arsip hanya tersimpan di peramban ini. Hubungkan Google Drive atau database sekolah (±5 menit).'}
+              ? 'Perubahan di sini tersimpan online dan terbaca di HP, laptop, maupun oleh pengawas yang membuka tautan sekolah.'
+              : 'Tanpa penyimpanan online, arsip hanya ada di peramban ini. Hubungkan Google Drive atau database sekolah (±5 menit).'}
           </p>
         </div>
       </div>
@@ -53,7 +49,7 @@ export function WelcomeCard({
           <Icon name="settings" size={14} /> Pengaturan
         </button>
         <button type="button" className="btn btn-sm btn-primary" onClick={connected ? onStart : onSync}>
-          {connected ? 'Atur identitas' : 'Aktifkan arsip bersama'}{' '}
+          {connected ? 'Atur identitas' : 'Atur penyimpanan'}{' '}
           <Icon name="arrowRight" size={14} />
         </button>
       </div>

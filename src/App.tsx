@@ -10,10 +10,12 @@ import { readJson, STORAGE_KEYS } from './lib/storage';
 import type { AppState } from './lib/types';
 import { useDocumentChrome } from './lib/hooks';
 import { useStore } from './state/store';
+import { isPristine } from './state/seed';
 import { Beranda } from './pages/Beranda';
 import { archiveFromQuery, identityFromQuery } from './state/identity';
 import { pullFromStore, pushToStore, useCloudSync } from './state/useCloudSync';
-import { saveCloudConfig } from './lib/cloud';
+import { loadCloudConfig, saveCloudConfig } from './lib/cloud';
+import { probeBuiltin } from './lib/builtinArchive';
 import { getSyncOrigin } from './lib/cloud';
 
 // Route-level code splitting keeps the first load small.
@@ -65,6 +67,10 @@ export function App() {
   // supervisor never sees another school's / empty data.
   const cloud = useCloudSync();
   const bootstrapped = useRef(false);
+  // Sekali di awal: periksa apakah situs ini punya arsip online bawaan.
+  useEffect(() => {
+    void probeBuiltin();
+  }, []);
   const pulledAt = useRef(0);
   useEffect(() => {
     if (bootstrapped.current) return;
@@ -76,8 +82,11 @@ export function App() {
     const published = getSyncOrigin();
     const local = readJson<AppState | null>(STORAGE_KEYS.state, null);
     const hasLocalEdits = Boolean(local) && !published;
-    if (hasLocalEdits) return;
-    void pullFromStore(cloud.connected).then((remote) => {
+    // Arsip online bawaan: perangkat yang belum pernah menyimpan apa pun
+    // (HP pengawas, mode samaran) langsung memakai arsip sekolah dari server.
+    const pristine = !local || (!published && isPristine(local));
+    if (hasLocalEdits && !pristine) return;
+    void pullFromStore(true).then((remote) => {
       if (remote) {
         pulledAt.current = Date.now();
         actions.replaceState(remote);
@@ -85,15 +94,37 @@ export function App() {
     });
   }, [cloud.connected, actions]);
 
+  // Perangkat lain menyusul perubahan tanpa perlu ditekan: arsip dibaca ulang
+  // tiap 15 detik saat tab terlihat. Hanya diterapkan bila tidak ada editan
+  // lokal yang belum terkirim, dan tidak saat pengguna sedang mengetik di formulir.
+  useEffect(() => {
+    if (!cloud.connected || !cloud.autoSync) return;
+    if (query.atur === '1' || showOnboarding) return;
+    const tick = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      const published = getSyncOrigin();
+      const local = readJson<AppState | null>(STORAGE_KEYS.state, null);
+      if (local && !published && !isPristine(local)) return;
+      void pullFromStore(true).then((remote) => {
+        if (!remote) return;
+        // Jangan timpa layar yang sedang dipakai mengisi data.
+        if (document.querySelector('dialog[open], .modal[open], [data-busy="true"]')) return;
+        pulledAt.current = Date.now();
+        actions.replaceState(remote);
+      });
+    }, 15_000);
+    return () => window.clearInterval(tick);
+  }, [cloud.connected, cloud.autoSync, query.atur, showOnboarding, actions]);
+
   // Publish changes automatically (except right after a pull, which would echo).
   useEffect(() => {
-    if (!cloud.connected || !cloud.config.autoSync) return;
+    if (!cloud.connected || !cloud.autoSync) return;
     if (Date.now() - pulledAt.current < 3000) return;
     const timer = window.setTimeout(() => {
       void pushToStore(state);
     }, 4000);
     return () => window.clearTimeout(timer);
-  }, [state, cloud.connected, cloud.config.autoSync]);
+  }, [state, cloud.connected, cloud.autoSync]);
 
   // Adopt the school identity carried by a share link / QR code, so scanning a
   // printed code never re-asks "atur nama sekolah".
@@ -118,6 +149,14 @@ export function App() {
       return;
     }
     adoptedStore.current = stamp;
+    if (archiveHint.provider === 'bawaan') {
+      // Situs ini punya arsip online sendiri: jangan paksa konfigurasi apa pun,
+      // cukup pastikan tidak ada toko lama yang menghalangi.
+      const current2 = loadCloudConfig();
+      if (current2.provider !== 'none') return;
+      void probeBuiltin(true);
+      return;
+    }
     saveCloudConfig({
       provider: archiveHint.provider,
       location: archiveHint.location,
