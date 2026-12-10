@@ -45,6 +45,24 @@ Penyimpanan milik admin (Drive / database / Worker sendiri) tetap menang: bila
 Membaca arsip sengaja terbuka agar pengawas cukup membuka tautan sekolah.
 
 
+
+## Google Drive dan akses pengunjung
+
+- Saat arsip Drive dibuat dari panel, aplikasi memastikan berkas arsip JSON
+  dibagikan **baca-saja** kepada siapa pun yang memiliki tautan. API Key Google
+  Drive disertakan pada tautan publik agar perangkat tamu tidak perlu login.
+  API key adalah kunci publik untuk browser, bukan OAuth Client secret; batasi
+  hanya ke Drive API dan domain situs.
+- Formulir **Unggah berkas** mengunggah PDF/gambar ke Google Drive memakai izin
+  admin di browser, lalu memberi akses *reader* untuk tautan. Berkas yang
+  diimpor dari folder Drive harus sudah dibagikan **Siapa saja yang memiliki
+  link — Pelihat**; folder privat hanya terlihat oleh akun admin.
+- Pengunggahan lama yang hanya tersimpan di IndexedDB browser tidak otomatis
+  berpindah. Edit dokumen itu, pilih ulang berkas, lalu simpan untuk membuat
+  salinan Drive yang dapat dibuka pengunjung.
+- Berbagi baca-saja berarti orang yang mendapat tautan bisa membaca isi arsip
+  dan dokumen publik. Jangan taruh berkas rahasia di dalam arsip pengunjung.
+
 ## Tampilan pengawas dan pengelola
 
 - Semua browser baru dibuka dalam **Mode Pengawas**: hanya menu Beranda dan

@@ -5,7 +5,7 @@ import { useToast } from '../components/ui/Toast';
 import { useStore } from '../state/store';
 import { CATEGORY_META, type DocumentItem } from '../lib/types';
 import { formatDateLong, formatNumber, percent } from '../lib/format';
-import { drivePreviewUrl } from '../lib/drive';
+import { drivePreviewUrl, driveApiContentUrl } from '../lib/drive';
 import { objectUrlFor } from '../lib/blobStore';
 import { qrDataUrl } from '../lib/qr';
 import { absoluteUrl } from '../lib/router';
@@ -16,6 +16,12 @@ import { useCopy, usePageMeta, useScrollLock } from '../lib/hooks';
 import { ownerOf, teacherNameMap } from '../lib/owner';
 
 type ReaderTheme = 'kertas' | 'terang' | 'gelap' | 'senja';
+
+function supportsPdfBook(doc: DocumentItem): boolean {
+  if (doc.kind !== 'pdf') return false;
+  if (!doc.driveFileId) return !doc.mimeType || doc.mimeType === 'application/pdf';
+  return doc.mimeType === 'application/pdf' || Boolean(doc.mimeType?.startsWith('application/vnd.google-apps.'));
+}
 
 const THEMES: Record<ReaderTheme, { label: string; bg: string; paper: string; ink: string; tint?: string; icon: string }> = {
   kertas: { label: 'Kertas', bg: '#efe7d8', paper: '#fffaf0', ink: '#2d2418', tint: 'rgba(255, 244, 222, 0.22)', icon: 'book' },
@@ -28,9 +34,10 @@ interface Props {
   docId: string;
   navigate: (path: string) => void;
   onOpenDoc: (id: string) => void;
+  adminMode?: boolean;
 }
 
-export function Lihat({ docId, navigate, onOpenDoc }: Props) {
+export function Lihat({ docId, navigate, onOpenDoc, adminMode = false }: Props) {
   const { state, actions } = useStore();
   const toast = useToast();
   const doc = state.docs.find((d) => d.id === docId) ?? null;
@@ -79,6 +86,7 @@ export function Lihat({ docId, navigate, onOpenDoc }: Props) {
     if (!doc) return;
     const saved = doc.readerPage;
     setPage(saved && saved > 0 ? saved : 1);
+    setMode(doc.kind === 'note' ? 'teks' : doc.kind === 'image' || supportsPdfBook(doc) ? 'buku' : 'pratinjau');
     setReaderTheme(state.settings.readerTheme);
     setSpread(state.settings.pageMode === 'spread');
   }, [docId]);
@@ -113,7 +121,13 @@ export function Lihat({ docId, navigate, onOpenDoc }: Props) {
     };
   }, [shareUrl]);
 
-  const pdfSrc = doc?.blobKey ? localUrl ?? '' : doc?.url ?? '';
+  const driveApiKey = cloud.config.key || state.drive.apiKey;
+  const googleNative = Boolean(doc?.mimeType?.startsWith('application/vnd.google-apps.'));
+  const pdfSrc = doc?.driveFileId
+    ? driveApiContentUrl(doc.driveFileId, driveApiKey, googleNative)
+    : doc?.blobKey
+      ? localUrl ?? ''
+      : doc?.url ?? '';
 
   const handlePageChange = useCallback(
     (next: number, totalPages?: number) => {
@@ -215,7 +229,7 @@ export function Lihat({ docId, navigate, onOpenDoc }: Props) {
     .filter((d) => d.id !== doc.id && (d.category === doc.category || d.teacherId === doc.teacherId))
     .slice(0, 4);
 
-  const canBook = doc.kind === 'pdf' || (doc.blobKey && (doc.mimeType ?? '').includes('pdf'));
+  const canBook = supportsPdfBook(doc) || Boolean(doc.blobKey && (doc.mimeType ?? '').includes('pdf'));
   const canImage = doc.kind === 'image';
   const isNote = doc.kind === 'note';
   const embeddable = Boolean(doc.url && /^https:\/\/(drive|docs)\.google\.com\//.test(doc.url));
@@ -244,6 +258,7 @@ export function Lihat({ docId, navigate, onOpenDoc }: Props) {
           <Icon name="arrowLeft" size={15} /> Arsip
         </button>
         <div className="row-tight" style={{ marginLeft: 'auto' }}>
+          {adminMode && <>
           <button
             type="button"
             className="icon-btn"
@@ -265,6 +280,7 @@ export function Lihat({ docId, navigate, onOpenDoc }: Props) {
           <button type="button" className="icon-btn" aria-label="Salin tautan" onClick={handleCopy}>
             <Icon name={copied ? 'check' : 'copy'} size={17} />
           </button>
+          </>}
           <button type="button" className="icon-btn" aria-label="Bagikan dokumen" onClick={handleShare}>
             <Icon name="share" size={17} />
           </button>
@@ -293,7 +309,7 @@ export function Lihat({ docId, navigate, onOpenDoc }: Props) {
               </p>
             </div>
 
-            {!fullscreen && (
+            {adminMode && !fullscreen && (
               <button
                 type="button"
                 className="qr-mini"
@@ -488,7 +504,7 @@ export function Lihat({ docId, navigate, onOpenDoc }: Props) {
               <div className="book-shell image-shell" style={{ background: theme.paper }}>
                 {doc.url ? (
                   <img
-                    src={localUrl ?? doc.url}
+                    src={doc.driveFileId ? driveApiContentUrl(doc.driveFileId, driveApiKey) : localUrl ?? doc.url}
                     alt={doc.title}
                     className="reader-image"
                     style={{ transform: `scale(${zoom})` }}

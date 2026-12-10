@@ -175,6 +175,7 @@ describe('Sekali klik Google Drive', () => {
       'fetch',
       vi.fn(async (url: string, init?: RequestInit) => {
         calls.push({ url, init });
+        if (url.includes('/permissions')) return new Response('{}', { status: 200 });
         if (init?.method === 'POST') return new Response(JSON.stringify({ id: 'drive-arsip-1' }), { status: 200 });
         if (init?.method === 'PATCH') return new Response('{}', { status: 200 });
         if (url.includes('q=')) return new Response(JSON.stringify({ files: [] }), { status: 200 });
@@ -195,7 +196,7 @@ describe('Sekali klik Google Drive', () => {
 
     const withClient = {
       ...defaultState(),
-      drive: { ...defaultState().drive, clientId: 'client-123.apps.googleusercontent.com' },
+      drive: { ...defaultState().drive, clientId: 'client-123.apps.googleusercontent.com', apiKey: 'AIzaTestKey' },
       onboarded: true,
     };
     window.location.hash = '#/pengaturan?tab=data';
@@ -211,7 +212,7 @@ describe('Sekali klik Google Drive', () => {
     await user.selectOptions(within(panel).getByLabelText(/Jenis penyimpanan bersama/i), 'drive');
     await user.click(within(panel).getByRole('button', { name: /Hubungkan & buat berkas arsip/i }));
 
-    await waitFor(() => expect(calls.some((c) => c.init?.method === 'PATCH')).toBe(true), { timeout: 4000 });
+    await waitFor(() => expect(calls.some((c) => c.init?.method === 'PATCH'), JSON.stringify(calls.map((c) => [c.url, c.init?.method]))).toBe(true), { timeout: 4000 });
     const saved = JSON.parse(localStorage.getItem('adm-pkks:sync.settings') ?? '{}');
     expect(saved).toMatchObject({ provider: 'drive', location: 'drive-arsip-1' });
     expect(calls.some((c) => c.url.includes('upload/drive/v3/files/drive-arsip-1'))).toBe(true);
@@ -289,7 +290,7 @@ describe('Dua penyimpanan aktif sekaligus', () => {
 
     await user.click(within(panel).getByRole('button', { name: /Simpan ke penyimpanan/i }));
     await waitFor(() => expect(calls.some((c) => c.init?.method === 'PUT')).toBe(true));
-    expect(calls.some((c) => c.init?.method === 'PATCH')).toBe(true);
+    expect(calls.some((c) => c.init?.method === 'PATCH'), JSON.stringify(calls.map((c) => [c.url, c.init?.method]))).toBe(true);
   });
 
   it('menolak penyimpanan kedua yang alamatnya tidak valid', async () => {

@@ -47,7 +47,7 @@ interface CacheEntry {
   height: number;
 }
 
-const MAX_CACHE = 8;
+const MAX_CACHE = 4;
 
 export function PdfBook({
   src,
@@ -71,6 +71,8 @@ export function PdfBook({
   const [hostWidth, setHostWidth] = useState(640);
   const [rendering, setRendering] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const previousPage = useRef(page);
+  const [turnDirection, setTurnDirection] = useState<'next' | 'previous'>('next');
 
   const visiblePages = useMemo(() => (spread ? [page, page + 1] : [page]), [page, spread]);
 
@@ -80,11 +82,18 @@ export function PdfBook({
     if (!node || typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver((entries) => {
       const w = entries[0]?.contentRect.width ?? 640;
-      setHostWidth(w);
+      setHostWidth((previous) => (Math.abs(previous - w) > 12 ? w : previous));
     });
     ro.observe(node);
     return () => ro.disconnect();
   }, []);
+
+  useEffect(() => {
+    if (page !== previousPage.current) {
+      setTurnDirection(page > previousPage.current ? 'next' : 'previous');
+      previousPage.current = page;
+    }
+  }, [page]);
 
   // Load the document.
   useEffect(() => {
@@ -151,7 +160,8 @@ export function PdfBook({
 
       const pdfPage = await doc.getPage(pageNum);
       const base = pdfPage.getViewport({ scale: 1 });
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const mobile = window.matchMedia?.('(max-width: 700px)').matches ?? false;
+      const dpr = Math.min(window.devicePixelRatio || 1, mobile ? 1.35 : 1.75);
       const scale = width / base.width;
       const viewport = pdfPage.getViewport({ scale: scale * dpr });
 
@@ -168,20 +178,13 @@ export function PdfBook({
       renderTaskRef.current = null;
 
       const entry: CacheEntry = { canvas, width, height: viewport.height / dpr };
+      // LRU-ish FIFO: refresh current page's position and cap retained canvases.
+      cacheRef.current.delete(pageNum);
       cacheRef.current.set(pageNum, entry);
-      try {
-        cacheRef.current.delete(pageNum);
-      } catch {
-        /* ignore */
-      }
-      if (cacheRef.current.size > MAX_CACHE) {
-        // Keep the current page, drop the oldest other entries (FIFO).
-        for (const key of cacheRef.current.keys()) {
-          if (key !== pageNum) {
-            cacheRef.current.delete(key);
-            break;
-          }
-        }
+      while (cacheRef.current.size > MAX_CACHE) {
+        const oldest = cacheRef.current.keys().next().value as number | undefined;
+        if (oldest === undefined) break;
+        cacheRef.current.delete(oldest);
       }
       return entry;
     },
@@ -289,7 +292,7 @@ export function PdfBook({
           p <= total ? (
             <div
               key={p}
-              className="pdf-page"
+              className={`pdf-page page-enter-${turnDirection}`}
               data-slot={p}
               style={{
                 transform: `scale(${zoom})`,

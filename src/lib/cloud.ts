@@ -122,6 +122,27 @@ export const ARCHIVE_FILE_NAME = 'adm-pkks-arsip.json';
  * return its id. Uses the narrow `drive.file` scope, so the file is visible to
  * whoever holds the same Google account and to the app itself.
  */
+async function ensureDriveArchivePublic(token: string, fileId: string, doFetch: typeof fetch): Promise<void> {
+  const auth = { Authorization: `Bearer ${token}` };
+  const list = await doFetch(`${DRIVE_API}/${encodeURIComponent(fileId)}/permissions?fields=permissions(type,role)`, { headers: auth });
+  if (!list.ok) {
+    throw new CloudError('Tidak dapat memeriksa izin arsip Drive. Pastikan izin Drive API untuk aplikasi sudah aktif.', 'permission');
+  }
+  const data = (await list.json().catch(() => ({}))) as { permissions?: Array<{ type?: string; role?: string }> };
+  if (data.permissions?.some((p) => p.type === 'anyone' && p.role === 'reader')) return;
+  const created = await doFetch(`${DRIVE_API}/${encodeURIComponent(fileId)}/permissions?fields=id`, {
+    method: 'POST',
+    headers: { ...auth, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ type: 'anyone', role: 'reader' }),
+  });
+  if (!created.ok) {
+    throw new CloudError(
+      'Berkas arsip belum dapat dibuka pengunjung. Periksa izin berbagi di Google Drive: “Siapa saja yang memiliki link — Pelihat”.',
+      'permission',
+    );
+  }
+}
+
 export async function ensureDriveArchive(
   token: string,
   folderId?: string,
@@ -178,10 +199,15 @@ export async function ensureDriveArchive(
   );
   if (found.ok) {
     const data = (await found.json().catch(() => ({}))) as { files?: Array<{ id: string }> };
-    if (data.files?.[0]?.id) return { id: data.files[0].id, fellBack: false };
+    if (data.files?.[0]?.id) {
+      await ensureDriveArchivePublic(token, data.files[0].id, doFetch);
+      return { id: data.files[0].id, fellBack: false };
+    }
   }
 
-  return createAnywhere();
+  const created = await createAnywhere();
+  await ensureDriveArchivePublic(token, created.id, doFetch);
+  return created;
 }
 
 /** Public link to the archive file (text/plain preview) so it can be shared. */
@@ -214,8 +240,12 @@ export class CloudError extends Error {
 
 function readUrl(config: CloudConfig): string {
   if (config.provider === 'drive') {
-    // Files shared "anyone with the link" can be read with a plain GET.
-    return `${DRIVE_API}/${encodeURIComponent(config.location.trim())}?alt=media`;
+    // API key is public by design (restrict it to Drive API + the school domain).
+    // The read-only file permission makes this work in a guest browser without OAuth.
+    const url = new URL(`${DRIVE_API}/${encodeURIComponent(config.location.trim())}`);
+    url.searchParams.set('alt', 'media');
+    if (config.key) url.searchParams.set('key', config.key);
+    return url.toString();
   }
   const url = config.location.trim();
   if (!config.key) return url;
@@ -431,6 +461,6 @@ export function archiveShareHint(config: CloudConfig): ArchiveShareHint | null {
   return {
     provider: config.provider,
     location: config.location.trim(),
-    key: config.provider === 'generic' ? config.key : undefined,
+    key: config.key,
   };
 }

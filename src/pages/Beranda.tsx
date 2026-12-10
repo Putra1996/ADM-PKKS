@@ -234,6 +234,7 @@ export function Beranda({ navigate, onOpenDoc, adminMode = false }: Props) {
                 teacherName={teacherName(doc)}
                 onOpen={onOpenDoc}
                 onToggleFavorite={actions.toggleFavorite}
+                readOnly={!adminMode}
               />
             ))}
           </div>

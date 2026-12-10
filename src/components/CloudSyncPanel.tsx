@@ -108,7 +108,7 @@ export function CloudSyncPanel() {
 
   const [provider, setProvider] = useState<CloudProvider>(cloud.config.provider);
   const [location, setLocation] = useState(cloud.config.location);
-  const [key, setKey] = useState(cloud.config.key ?? '');
+  const [key, setKey] = useState(cloud.config.key ?? state.drive.apiKey ?? '');
   const [autoSync, setAutoSync] = useState(Boolean(cloud.config.autoSync));
   const [token, setToken] = useState(cloud.token);
   const [folderId, setFolderId] = useState(cloud.config.folderId ?? '');
@@ -159,7 +159,7 @@ export function CloudSyncPanel() {
     cloud.saveConfig({
       provider,
       location: target,
-      key: key.trim() || undefined,
+      key: key.trim() || (provider === 'drive' ? state.drive.apiKey.trim() : '') || undefined,
       folderId: folderId.trim() || undefined,
       autoSync,
       mirror: buildMirror(),
@@ -193,6 +193,10 @@ export function CloudSyncPanel() {
       toast.error('Isi OAuth Client ID di menu Drive dulu (sekali saja).');
       return;
     }
+    if (!key.trim() && !state.drive.apiKey.trim()) {
+      toast.error('Isi API Key Drive agar tautan arsip bisa dibaca pengunjung tanpa login.');
+      return;
+    }
     setBusy('auth');
     try {
       const result = await requestDriveToken(clientId, DRIVE_WRITE_SCOPE);
@@ -209,15 +213,15 @@ export function CloudSyncPanel() {
       cloud.saveConfig({
         provider: 'drive',
         location: id,
-        key: key.trim() || undefined,
+        key: key.trim() || state.drive.apiKey.trim() || undefined,
         folderId: created.fellBack ? undefined : folderId.trim() || undefined,
         autoSync,
       });
       await cloud.push(state);
       toast.success(
         created.fellBack
-          ? `Akun terhubung. Folder tujuan tidak dapat ditulis, jadi berkas ${ARCHIVE_FILE_NAME} dibuat di folder utama Drive dan arsip langsung disimpan.`
-          : `Akun terhubung. Berkas ${ARCHIVE_FILE_NAME} dibuat dan arsip langsung disimpan.`,
+          ? `Akun terhubung. Arsip dibuat di folder utama Drive dan disimpan. QR lama perlu dibuat ulang agar kunci akses ikut terbawa.`
+          : `Akun terhubung. Berkas ${ARCHIVE_FILE_NAME} dibuat dan arsip langsung disimpan. QR lama perlu dibuat ulang agar kunci akses ikut terbawa.`,
       );
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Gagal menghubungkan Google Drive.');
@@ -358,6 +362,12 @@ export function CloudSyncPanel() {
 
       {provider === 'drive' && (
         <>
+          <label className="field" style={{ marginTop: 12 }}>
+            <span className="label">API Key Google Drive untuk mode pengunjung *</span>
+            <input className="input" value={key} onChange={(e) => setKey(e.target.value)} placeholder="AIza…" aria-label="API Key Drive untuk pengunjung" />
+            <span className="hint">Kunci API berbeda dari OAuth Client ID/secret. Batasi ke Google Drive API dan domain website; API key ini akan ikut di tautan publik supaya pengawas tidak perlu login.</span>
+          </label>
+          <p className="tiny" role="note">Dengan mengaktifkan mode pengunjung, berkas arsip JSON dibagikan baca-saja kepada siapa pun yang memiliki tautan. Jangan simpan informasi rahasia di dalam arsip.</p>
           <div className="row" style={{ marginTop: 12 }}>
             <button
               type="button"
@@ -370,8 +380,8 @@ export function CloudSyncPanel() {
             </button>
           </div>
           <p className="tiny" style={{ marginTop: 6 }}>
-            Sekali klik: masuk dengan akun Google sekolah, berkas <code>{ARCHIVE_FILE_NAME}</code> dibuat, lalu arsip
-            langsung disimpan. Butuh <em>OAuth Client ID</em> yang sudah diisi di menu Drive.
+            Sekali klik: masuk dengan akun Google sekolah, berkas <code>{ARCHIVE_FILE_NAME}</code> dibuat dan dibagikan
+            baca-saja untuk pengunjung, lalu arsip disimpan. Pengunjung tidak diminta login.
           </p>
 
           <div className="form-grid" style={{ marginTop: 12 }}>
