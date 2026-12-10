@@ -50,7 +50,7 @@ export function withArchive(hash: string, hint?: ArchiveHint | null): string {
       if (hint.key) params.set('arsip_kunci', hint.key);
     } else {
       params.set('arsip_id', hint.location.trim());
-      if (hint.provider === 'generic' && hint.key) params.set('arsip_kunci', hint.key);
+      if (hint.key) params.set('arsip_kunci', hint.key);
     }
   }
   const query = params.toString();
@@ -67,7 +67,7 @@ export function archiveFromQuery(query: Record<string, string>): ArchiveHint | u
   const location = (query.arsip_id ?? '').trim();
   if (!provider || !location) return undefined;
   if (provider === 'generic' && !/^https?:\/\//i.test(location)) return undefined;
-  return { provider, location, key: provider === 'generic' ? query.arsip_kunci?.trim() || undefined : undefined };
+  return { provider, location, key: query.arsip_kunci?.trim() || undefined };
 }
 
 const IDENTITY_PARAMS: Array<[keyof Identity, string]> = [

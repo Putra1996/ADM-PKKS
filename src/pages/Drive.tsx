@@ -212,7 +212,7 @@ export function Drive({ navigate, onOpenDoc }: { navigate: (path: string) => voi
           </h1>
           <p className="lede" style={{ marginTop: 6, maxWidth: 640 }}>
             Hubungkan folder Drive sekolah agar dokumen PKKS bisa ditampilkan, dicari, dan dibaca langsung di website.
-            Berkas tetap tersimpan di Drive — website hanya menautkan dan menampilkannya.
+            Agar pengunjung bisa membukanya tanpa login, folder/berkas harus dibagikan “Siapa saja yang memiliki link — Pelihat”.
           </p>
         </div>
         <div className="row-tight">
@@ -223,6 +223,11 @@ export function Drive({ navigate, onOpenDoc }: { navigate: (path: string) => voi
             <Icon name="settings" size={15} /> Pengaturan
           </button>
         </div>
+      </div>
+
+      <div className="panel" role="note" style={{ marginTop: 14, display: 'flex', alignItems: 'flex-start', gap: 10, padding: 14, color: 'var(--muted)' }}>
+        <Icon name="info" size={16} />
+        <span>Folder privat hanya terlihat oleh akun yang terhubung. Untuk HP pengawas mode tamu, ubah akses folder Drive menjadi <strong>Siapa saja yang memiliki link — Pelihat</strong>. Berkas unggahan baru dari formulir akan otomatis dibagikan baca-saja.</span>
       </div>
 
       {showGuide && (

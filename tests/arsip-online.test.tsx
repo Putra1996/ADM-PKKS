@@ -82,6 +82,11 @@ describe('Tautan membawa alamat arsip', () => {
     expect(archiveShareHint({ provider: 'none', location: '' })).toEqual({ provider: 'bawaan', location: 'builtin' });
     expect(withArchive('#/', { provider: 'bawaan', location: 'builtin' })).toBe('#/?arsip=bawaan');
     expect(archiveFromQuery({ arsip: 'bawaan' })).toEqual({ provider: 'bawaan', location: 'builtin', key: undefined });
+    const driveHint = archiveShareHint({ provider: 'drive', location: 'drive-file-1', key: 'AIzaPublic' });
+    expect(withArchive('#/', driveHint)).toContain('arsip_kunci=AIzaPublic');
+    expect(archiveFromQuery({ arsip: 'drive', arsip_id: 'drive-file-1', arsip_kunci: 'AIzaPublic' })).toEqual({
+      provider: 'drive', location: 'drive-file-1', key: 'AIzaPublic',
+    });
   });
 });
 

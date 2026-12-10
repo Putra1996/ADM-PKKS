@@ -132,6 +132,15 @@ describe('fetchCloudArchive', () => {
     ).rejects.toMatchObject({ kind: 'invalid' });
   });
 
+  it('mengirim API key Drive saat pembaca tamu mengambil arsip publik', async () => {
+    const fetchImpl = vi.fn(async (_url: string, _init?: RequestInit) => jsonResponse({ state: SCHOOL_STATE }));
+    await fetchCloudArchive({ provider: 'drive', location: DRIVE_FILE, key: 'AIzaPublicKey' }, {
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+    expect(String(fetchImpl.mock.calls[0][0])).toContain('alt=media');
+    expect(String(fetchImpl.mock.calls[0][0])).toContain('key=AIzaPublicKey');
+  });
+
   it('menolak konfigurasi kosong dan kegagalan jaringan', async () => {
     await expect(fetchCloudArchive(EMPTY_CLOUD)).rejects.toMatchObject({ kind: 'no-config' });
     const offline = vi.fn(async () => {
@@ -235,7 +244,8 @@ describe('ensureDriveArchive', () => {
   it('folder tujuan 404: berkas dibuat di folder utama Drive (tanpa parents)', async () => {
     const { ensureDriveArchive } = await import('../src/lib/cloud');
     const posts: Array<Record<string, unknown>> = [];
-    const fetchImpl = vi.fn(async (_url: string, init?: RequestInit) => {
+    const fetchImpl = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.includes('/permissions?')) return jsonResponse({ permissions: [{ type: 'anyone', role: 'reader' }] });
       if (init?.method === 'POST') {
         const body = JSON.parse(String(init.body)) as Record<string, unknown>;
         posts.push(body);

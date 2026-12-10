@@ -60,6 +60,16 @@ export function drivePreviewUrl(fileId: string, opts: { page?: number } = {}): s
   return opts.page && opts.page > 1 ? `${base}#page=${opts.page}` : base;
 }
 
+/** CORS-readable Drive API URL used by PDF.js/images in the guest reader. */
+export function driveApiContentUrl(fileId: string, apiKey?: string, googleNative = false): string {
+  const suffix = googleNative ? '/export' : '';
+  const url = new URL(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}${suffix}`);
+  if (googleNative) url.searchParams.set('mimeType', 'application/pdf');
+  else url.searchParams.set('alt', 'media');
+  if (apiKey) url.searchParams.set('key', apiKey);
+  return url.toString();
+}
+
 /** Direct content URL — only valid when the file is shared "anyone with link". */
 export function driveDirectUrl(fileId: string): string {
   return `https://drive.google.com/uc?export=download&id=${encodeURIComponent(fileId)}`;
@@ -249,6 +259,69 @@ export function driveDocKind(mimeType: string, name: string): 'pdf' | 'image' | 
   }
   if (/\.(docx?|xlsx?|pptx?)$/.test(n)) return 'pdf';
   return 'link';
+}
+
+/**
+ * Upload a document to Drive and make it readable by visitors with the school
+ * link. This token is short-lived and requested by the admin in-browser; no
+ * OAuth client secret is involved.
+ */
+export async function uploadDriveFileForVisitors(
+  file: File,
+  accessToken: string,
+  folderId?: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<{ id: string; fellBackToRoot: boolean }> {
+  const upload = async (parentId?: string): Promise<Response> => {
+    const form = new FormData();
+    form.append(
+      'metadata',
+      new Blob(
+        [JSON.stringify({ name: file.name, mimeType: file.type || 'application/octet-stream', ...(parentId ? { parents: [parentId] } : {}) })],
+        { type: 'application/json' },
+      ),
+      'metadata.json',
+    );
+    form.append('file', file, file.name);
+    return fetchImpl('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${accessToken}` },
+      body: form,
+    });
+  };
+
+  let response = await upload(folderId);
+  let fellBackToRoot = false;
+  if (!response.ok && folderId && (response.status === 403 || response.status === 404)) {
+    response = await upload();
+    fellBackToRoot = true;
+  }
+  if (!response.ok) {
+    throw new DriveError(
+      response.status === 401 || response.status === 403
+        ? 'Google Drive menolak unggahan. Hubungkan ulang akun pengelola dan pastikan izin Drive aktif.'
+        : `Google Drive gagal mengunggah dokumen (${response.status}).`,
+      response.status === 401 || response.status === 403 ? 'permission' : 'unknown',
+    );
+  }
+  const data = (await response.json().catch(() => ({}))) as { id?: string };
+  if (!data.id) throw new DriveError('Drive tidak mengembalikan ID dokumen.', 'unknown');
+
+  const permission = await fetchImpl(
+    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(data.id)}/permissions?fields=id`,
+    {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'anyone', role: 'reader' }),
+    },
+  );
+  if (!permission.ok) {
+    throw new DriveError(
+      `Berkas sudah terunggah ke Drive, tetapi akses pengunjung gagal diaktifkan (${permission.status}). Ubah Akses umum berkas menjadi “Siapa saja yang memiliki link — Pelihat” di Google Drive.`,
+      'permission',
+    );
+  }
+  return { id: data.id, fellBackToRoot };
 }
 
 /** Human label for the Google native mime types. */

@@ -3,9 +3,10 @@ import { Modal } from './ui/Modal';
 import { Icon } from './ui/Icon';
 import { useToast } from './ui/Toast';
 import { useStore } from '../state/store';
+import { useCloudSync } from '../state/useCloudSync';
 import { CATEGORIES, PERIODE_OPTIONS, type Category, type DocumentItem, type DocKind } from '../lib/types';
-import { parseDriveLink, drivePreviewUrl, mimeLabel } from '../lib/drive';
-import { putFile, isBlobStoreAvailable } from '../lib/blobStore';
+import { parseDriveLink, drivePreviewUrl, mimeLabel, uploadDriveFileForVisitors } from '../lib/drive';
+import { requestDriveToken, DRIVE_WRITE_SCOPE } from '../lib/googleAuth';
 import { fileKind, formatBytes } from '../lib/format';
 
 interface Props {
@@ -19,6 +20,7 @@ type SourceMode = 'drive' | 'upload' | 'link' | 'note';
 
 export function DocForm({ open, initial, onClose, onSaved }: Props) {
   const { state, actions, newId } = useStore();
+  const cloud = useCloudSync();
   const toast = useToast();
   const fileRef = useRef<HTMLInputElement | null>(null);
 
@@ -42,7 +44,7 @@ export function DocForm({ open, initial, onClose, onSaved }: Props) {
     setErrors({});
     setBusy(false);
     setFile(null);
-    setStoredFile(Boolean(initial?.blobKey || initial?.url));
+    setStoredFile(Boolean(initial?.blobKey || initial?.driveFileId || initial?.url));
     if (initial) {
       setTitle(initial.title);
       setCategory(initial.category);
@@ -93,7 +95,9 @@ export function DocForm({ open, initial, onClose, onSaved }: Props) {
         next.externalUrl = 'Tautan harus diawali http:// atau https://';
     }
     if (mode === 'note' && noteContent.trim().length < 10) next.note = 'Isi catatan minimal 10 karakter.';
-    if (mode === 'upload' && !file && !storedFile) next.file = 'Pilih berkas PDF atau gambar.';
+    if (mode === 'upload' && !file && !storedFile) next.file = 'Pilih berkas untuk mengunggahnya ke Google Drive.';
+    if (mode === 'upload' && file && file.size > 25 * 1024 * 1024) next.file = 'Ukuran berkas maksimal 25 MB.';
+    if (mode === 'upload' && file && !state.drive.clientId.trim()) next.file = 'Isi OAuth Client ID pada menu Drive terlebih dahulu.';
     setErrors(next);
     return Object.keys(next).length === 0;
   };
@@ -139,15 +143,18 @@ export function DocForm({ open, initial, onClose, onSaved }: Props) {
         }
       } else if (mode === 'upload') {
         if (file) {
-          blobKey = `blob-${id}`;
-          await putFile(file, blobKey);
+          const auth = await requestDriveToken(state.drive.clientId, DRIVE_WRITE_SCOPE);
+          cloud.saveToken(auth.accessToken);
+          const uploaded = await uploadDriveFileForVisitors(file, auth.accessToken, state.drive.folderId || undefined);
+          driveFileId = uploaded.id;
+          url = drivePreviewUrl(uploaded.id);
+          blobKey = undefined;
           fileName = file.name;
-          mimeType = file.type;
+          mimeType = file.type || 'application/octet-stream';
           sizeLabel = formatBytes(file.size);
           kind = fileKind(file.name, file.type);
-          url = undefined;
-          driveFileId = undefined;
-          source = 'local';
+          source = 'drive';
+          if (uploaded.fellBackToRoot) toast.toast('Folder tujuan tidak dapat digunakan; berkas disimpan di folder utama Drive.');
         } else if (initial?.url) {
           kind = initial.kind;
         }
@@ -219,13 +226,13 @@ export function DocForm({ open, initial, onClose, onSaved }: Props) {
       ? `Berkas tersimpan: ${initial.fileName} — unggah berkas baru hanya bila ingin menggantinya.`
       : initial?.url
         ? 'Berkas sudah tertaut; unggah berkas baru hanya bila ingin menggantinya.'
-        : 'PDF atau gambar, maksimal 25 MB.';
+        : 'PDF atau gambar, maksimal 25 MB. Akan diunggah ke Drive.';
 
   return (
     <Modal
       open={open}
       title={initial ? 'Edit dokumen' : 'Tambah dokumen'}
-      description="Dokumen dapat berupa berkas Google Drive, unggahan PDF/gambar, tautan, atau catatan langsung."
+      description="Berkas unggahan disimpan online di Google Drive agar pengunjung dapat membukanya dari perangkat lain. Akses tautannya menjadi baca-saja untuk siapa pun yang memiliki link."
       onClose={onClose}
       wide
       footer={
@@ -357,7 +364,7 @@ export function DocForm({ open, initial, onClose, onSaved }: Props) {
 
       {mode === 'upload' && (
         <div className="field">
-          <span className="label">Berkas dokumen</span>
+          <span className="label">Berkas dokumen (tersimpan online di Google Drive)</span>
           <button type="button" className="dropzone" onClick={() => fileRef.current?.click()}>
             <Icon name="upload" size={22} />
             <strong>{file ? 'Ganti berkas' : 'Pilih berkas PDF atau gambar'}</strong>
@@ -378,9 +385,8 @@ export function DocForm({ open, initial, onClose, onSaved }: Props) {
             }}
           />
           {errors.file && <span className="error-text">{errors.file}</span>}
-          {!isBlobStoreAvailable() && (
-            <span className="hint">Penyimpanan lokal tidak tersedia; unggahan mungkin tidak bertahan setelah ditutup.</span>
-          )}
+          <span className="hint">Berkas baru diunggah ke Drive dan aksesnya disetel baca-saja untuk siapa pun yang memiliki tautan. Jangan unggah dokumen rahasia. Berkas lama yang hanya tersimpan di browser perlu dipilih ulang agar pindah ke Drive.</span>
+          {initial?.blobKey && !file && <span className="hint">Berkas ini masih lokal di perangkat admin. Pilih ulang berkasnya untuk memindahkan salinan ke Drive agar bisa dibuka pengunjung.</span>}
         </div>
       )}
 

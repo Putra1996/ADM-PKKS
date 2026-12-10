@@ -153,7 +153,11 @@ export function App() {
     const stamp = `${archiveHint.provider}:${archiveHint.location}`;
     if (adoptedStore.current === stamp) return;
     const current = cloud.config;
-    if (current.provider === archiveHint.provider && current.location.trim() === archiveHint.location) {
+    if (
+      current.provider === archiveHint.provider &&
+      current.location.trim() === archiveHint.location &&
+      (current.key ?? '') === (archiveHint.key ?? '')
+    ) {
       adoptedStore.current = stamp;
       return;
     }
@@ -280,7 +284,7 @@ export function App() {
           />
         );
       case 'lihat':
-        return <Lihat docId={route.docId} navigate={navigate} onOpenDoc={openDoc} />;
+        return <Lihat docId={route.docId} navigate={navigate} onOpenDoc={openDoc} adminMode={adminMode} />;
       case 'drive':
         return <Drive navigate={navigate} onOpenDoc={openDoc} />;
       case 'qr':

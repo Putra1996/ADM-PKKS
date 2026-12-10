@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   parseDriveLink,
   drivePreviewUrl,
@@ -10,6 +10,8 @@ import {
   isFolderMime,
   mimeLabel,
   isEmbeddable,
+  driveApiContentUrl,
+  uploadDriveFileForVisitors,
 } from '../src/lib/drive';
 
 describe('parseDriveLink', () => {
@@ -130,5 +132,33 @@ describe('metadata helpers', () => {
     expect(isEmbeddable('https://example.com/file.pdf')).toBe(true);
     expect(isEmbeddable('https://example.com/page')).toBe(false);
     expect(isEmbeddable(undefined)).toBe(false);
+  });
+});
+
+
+describe('Konten Drive untuk tamu', () => {
+  it('membangun URL konten CORS dengan API key dan export Google Docs ke PDF', () => {
+    const media = new URL(driveApiContentUrl('file-123', 'AIzaKey'));
+    expect(media.searchParams.get('alt')).toBe('media');
+    expect(media.searchParams.get('key')).toBe('AIzaKey');
+    const exported = new URL(driveApiContentUrl('doc-123', 'AIzaKey', true));
+    expect(exported.pathname).toContain('/doc-123/export');
+    expect(exported.searchParams.get('mimeType')).toBe('application/pdf');
+  });
+
+  it('mengunggah ke Drive lalu membuat izin publik baca-saja', async () => {
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    const fetchImpl = vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push({ url, init });
+      return new Response(JSON.stringify({ id: 'guest-file-123' }), { status: 200 });
+    });
+    const file = new File(['sample pdf'], 'contoh.pdf', { type: 'application/pdf' });
+    const uploaded = await uploadDriveFileForVisitors(file, 'ya29.token', 'folder-123', fetchImpl as unknown as typeof fetch);
+    expect(uploaded).toEqual({ id: 'guest-file-123', fellBackToRoot: false });
+    expect(calls).toHaveLength(2);
+    expect(calls[0].init?.method).toBe('POST');
+    expect((calls[0].init?.headers as Record<string, string>).Authorization).toBe('Bearer ya29.token');
+    expect(calls[1].url).toContain('/guest-file-123/permissions');
+    expect(JSON.parse(String(calls[1].init?.body))).toEqual({ type: 'anyone', role: 'reader' });
   });
 });
