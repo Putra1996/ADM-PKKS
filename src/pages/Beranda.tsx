@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { Icon } from '../components/ui/Icon';
 import { DocCard } from '../components/DocCard';
 import { useDerived, useStore } from '../state/store';
@@ -11,6 +11,7 @@ import { ownerOf, teacherNameMap } from '../lib/owner';
 import { identityOf, withArchive, withIdentity } from '../state/identity';
 import { useCloudSync } from '../state/useCloudSync';
 import { archiveShareHint } from '../lib/cloud';
+import { builtinStatus, subscribeBuiltin } from '../lib/builtinArchive';
 
 interface Props {
   navigate: (path: string) => void;
@@ -29,6 +30,7 @@ export function Beranda({ navigate, onOpenDoc, adminMode = false }: Props) {
   );
 
   const cloud = useCloudSync();
+  const builtin = useSyncExternalStore(subscribeBuiltin, builtinStatus, builtinStatus);
   const identity = useMemo(() => identityOf(state.profile), [state.profile]);
   const siteUrl = useMemo(
     () => absoluteUrl(withArchive(withIdentity('#/', identity), archiveShareHint(cloud.config)), state.settings.publicBaseUrl || undefined),
@@ -52,6 +54,23 @@ export function Beranda({ navigate, onOpenDoc, adminMode = false }: Props) {
 
   return (
     <div className="page home">
+      {adminMode && cloud.storeCount === 0 && builtin.ready && (!builtin.exists || builtin.mode === 'sementara') && (
+        <section className="panel" role="status" style={{ marginBottom: 18, padding: 16, borderColor: 'var(--warning, #d49b32)' }}>
+          <div className="spread" style={{ alignItems: 'center', gap: 14 }}>
+            <div>
+              <strong>{builtin.exists ? 'Arsip online masih sementara' : 'Arsip belum tersimpan untuk perangkat lain'}</strong>
+              <p className="tiny" style={{ marginTop: 4 }}>
+                {builtin.exists
+                  ? 'Penyimpanan sementara dapat kosong saat fungsi dimulai ulang. Hubungkan Google Drive agar data pengawas tidak hilang.'
+                  : 'Data di browser ini belum dipublikasikan. Hubungkan Google Drive sekali di perangkat admin; pengawas nanti cukup membuka QR/tautan.'}
+              </p>
+            </div>
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => navigate('#/pengaturan?tab=data')}>
+              Atur penyimpanan
+            </button>
+          </div>
+        </section>
+      )}
       {/* ------------------------------------------------------------ hero */}
       <section className="hero">
         <div className="hero-glow" aria-hidden="true" />

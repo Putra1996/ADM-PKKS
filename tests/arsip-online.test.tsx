@@ -29,7 +29,7 @@ const REMOTE_STATE = {
 };
 
 /** Server arsip online tiruan yang menyimpan isi PUT. */
-function fakeOnlineStore(initialState: unknown | null) {
+function fakeOnlineStore(initialState: unknown | null, mode: 'blob' | 'sementara' = 'blob') {
   let stored: unknown = initialState;
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     const target = String(url);
@@ -37,7 +37,7 @@ function fakeOnlineStore(initialState: unknown | null) {
     const method = init?.method ?? 'GET';
     if (method === 'GET') {
       if (target.includes('status=1')) {
-        return new Response(JSON.stringify({ ok: true, sudahAda: Boolean(stored), mode: 'blob' }), {
+        return new Response(JSON.stringify({ ok: true, sudahAda: Boolean(stored), mode }), {
           status: 200,
           headers: { 'Content-Type': 'application/json' },
         });
@@ -97,6 +97,16 @@ describe('Arsip online bawaan', () => {
     const status = await probeBuiltin(true);
     expect(status).toMatchObject({ ready: true, exists: true, mode: 'blob' });
     expect(builtinActive()).toBe(true);
+  });
+
+  it('memberi tahu admin jika endpoint sementara kosong, bukan menganggap arsip sudah dibagikan', async () => {
+    const store = fakeOnlineStore(null, 'sementara');
+    vi.stubGlobal('fetch', store.fetchMock);
+
+    renderApp('#/?kelola=1');
+
+    expect(await screen.findByText(/Arsip belum tersimpan untuk perangkat lain/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Atur penyimpanan/i })).toBeInTheDocument();
   });
 
   it('perangkat baru langsung menampilkan arsip sekolah tanpa setting', async () => {
